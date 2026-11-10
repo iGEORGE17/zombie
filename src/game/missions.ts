@@ -2,7 +2,10 @@ import { CELL, LAB_C, T, TAU } from '../config';
 import { range } from '../core/rng';
 import type { Game } from './types';
 
-/** Campaign 1: Dr. Okoro's journal. `cell` is the city block [i, j] the page hides in. */
+/** The current stage. Future stages get their own entry; the game title stays "Antidote Run". */
+export const STAGE = { number: 1, name: 'Dead City' };
+
+/** Stage 1: Dr. Okoro's journal. `cell` is the city block [i, j] the page hides in. */
 export const PAGES: { cell: [number, number]; text: string }[] = [
   { cell: [3, 2], text: 'Day 11. The Ash Crew raided my lab for the serum. I split the formula into three pages so Kane can never sell it whole. Page two is hidden further east.' },
   { cell: [6, 1], text: "Day 12. The finished antidote is sealed in the lab courtyard. It only unlocks with the full formula. Kane's men patrol near my last page, south-west." },

@@ -16,7 +16,7 @@ import { measureView, render } from './render/renderer';
 import { loadAimMode, loadDifficulty, saveAimMode, saveDifficulty } from './save/prefs';
 import { Hud } from './ui/hud';
 import { Radio } from './ui/radio';
-import { hideScreens, mountDifficultyPicker, setPaused, showEnd } from './ui/screens';
+import { hideScreens, mountDifficultyPicker, setPaused, showEnd, showStageCard } from './ui/screens';
 import { type Level, makeLevel } from './world/level';
 
 type State = 'menu' | 'play' | 'pause' | 'end';
@@ -58,6 +58,7 @@ function start() {
   game = freshGame();
   state = 'play';
   hideScreens();
+  showStageCard();
   canvas.focus?.();
   last = performance.now();
   platform.gameplayStart();

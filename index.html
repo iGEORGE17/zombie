@@ -31,7 +31,7 @@
   <div class="screen" id="menu">
     <div class="card">
       <div class="col">
-      <div class="eyebrow">Outbreak day 17 · Lazarus strain</div>
+      <div class="eyebrow" id="menuEye">Stage 1 · Dead City</div>
       <h1>Antidote <span>Run</span></h1>
       <p class="brief">The city has turned. Before she vanished, <strong>Dr. Ada Okoro</strong> split the antidote formula into three journal pages and hid them across the city. The Ash Crew, a gang of armed scavengers led by <strong>Kane, the Warden</strong>, want it to sell. Follow the trail page by page. Each one marks the search zone for the next. The last leads to the lab, where Kane is waiting with the cure.</p>
       <p class="brief">You are bitten. Your infection climbs every second. Suppressant vials buy you time.</p>
@@ -56,10 +56,11 @@
       <div class="eyebrow" id="endEye">Signal lost</div>
       <h1 id="endH">You turned</h1>
       <p class="brief" id="endP"></p>
-      <div class="stat"><div><span>Time</span><b id="sT">0:00</b></div><div><span>Kills</span><b id="sK">0</b></div><div><span>Pages</span><b id="sP">0/3</b></div><div><span>Mode</span><b id="sM">Beginner</b></div></div>
+      <div class="stat"><div><span>Time</span><b id="sT">0:00</b></div><div><span>Kills</span><b id="sK">0</b></div><div><span>Pages</span><b id="sP">0/3</b></div><div><span>Mode</span><b id="sM">Beginner</b></div><div><span>Stage</span><b id="sS">Dead City</b></div></div>
       <button class="btn" id="againBtn">Run it again</button>
     </div>
   </div>
+  <div id="stageCard" class="stage-card" hidden aria-hidden="true"><span id="stageNum">Stage 1</span><strong id="stageName">Dead City</strong></div>
   <div class="screen" id="pause" hidden>
     <div class="card"><div class="eyebrow">Holding position</div><h1>Paused</h1><button class="btn" id="resumeBtn">Resume</button></div>
   </div>

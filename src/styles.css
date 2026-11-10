@@ -106,3 +106,12 @@ h1 span{color:var(--serum)}
 
 /* While a menu/pause/end screen is up, hide the HUD so it never collides with the screen text. */
 body:has(.screen:not([hidden])) :is(.hud, #touch){visibility:hidden}
+
+/* Stage title card: fades in over the city at the start of a run, then out (non-blocking). */
+.stage-card{position:fixed;left:50%;top:32%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:4px;pointer-events:none;
+  text-align:center;animation:stageCard 2.4s ease-out forwards;text-shadow:0 2px 14px rgba(0,0,0,.85)}
+.stage-card span{font-size:11px;letter-spacing:.32em;color:var(--amber);text-transform:uppercase}
+.stage-card strong{font-family:var(--display);font-weight:400;font-size:clamp(40px,8vw,72px);line-height:1;color:var(--ink)}
+@keyframes stageCard{0%{opacity:0;transform:translate(-50%,-40%)}15%{opacity:1;transform:translate(-50%,-50%)}70%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.stage-card{animation:stageCardFade 2.4s linear forwards}}
+@keyframes stageCardFade{0%,70%{opacity:1}100%{opacity:0}}

@@ -25,7 +25,7 @@ Covers show only the title. They are rendered by the game itself (`tools/covers.
 
 ## 3. Form answers
 
-- **Title:** Antidote Run
+- **Title:** Antidote Run (this release is Stage 1: Dead City; the title stays the same as stages are added)
 - **Genre / tags:** Shooting, Zombie, Survival, Top-down, Action
 - **Orientation (mobile):** Landscape
 - **Platforms:** Desktop and mobile (keyboard + mouse, touch)

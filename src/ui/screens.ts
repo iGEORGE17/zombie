@@ -1,10 +1,23 @@
 import { DIFFICULTY, type DifficultyId } from '../config';
 import { $ } from '../core/dom';
 import { formatTime } from '../core/math';
-import { TOTAL_PAGES } from '../game/missions';
+import { STAGE, TOTAL_PAGES } from '../game/missions';
 import type { EndReason, Game } from '../game/types';
 
-const menu = $('menu'), end = $('end'), pause = $('pause');
+const menu = $('menu'), end = $('end'), pause = $('pause'), card = $('stageCard');
+
+// Stage labels come from mission data so new stages only need a new STAGE entry.
+$('menuEye').textContent = `Stage ${STAGE.number} · ${STAGE.name}`;
+$('stageNum').textContent = `Stage ${STAGE.number}`;
+$('stageName').textContent = STAGE.name;
+
+/** Title card shown for a moment when a run starts. */
+export function showStageCard() {
+  card.hidden = true;
+  void card.offsetWidth; // restart the CSS animation
+  card.hidden = false;
+}
+card.addEventListener('animationend', () => { card.hidden = true; });
 
 const ENDINGS: Record<EndReason, { eye: string; title: string; text: string }> = {
   win: {
@@ -38,6 +51,7 @@ export function showEnd(g: Game, reason: EndReason) {
   $('sK').textContent = String(g.kills);
   $('sP').textContent = `${g.pages}/${TOTAL_PAGES}`;
   $('sM').textContent = g.diff.label;
+  $('sS').textContent = STAGE.name;
   end.hidden = false;
   $('againBtn').focus();
 }
