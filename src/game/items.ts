@@ -1,11 +1,11 @@
 import { PICKUP, PLAYER } from '../config';
 import { compass, toMetres } from '../core/math';
-import { PAGES, STORY, TOTAL_PAGES, setStage } from './missions';
+import { placeObjective, totalPieces } from './missions';
 import { endGame } from './state';
 import type { Game } from './types';
 
 export function updateItems(g: Game) {
-  const p = g.p, radio = g.hooks.radio;
+  const p = g.p, radio = g.hooks.radio, { story } = g.stage;
   for (const it of g.items) {
     if (Math.hypot(it.x - p.x, it.y - p.y) > PICKUP.radius) continue;
     switch (it.type) {
@@ -23,21 +23,21 @@ export function updateItems(g: Game) {
         p.inf = Math.max(0, p.inf - PICKUP.vial); it.gone = true;
         radio('Pickup', 'Suppressant vial. Infection pushed back.');
         break;
-      case 'page': {
+      case 'piece': {
         it.gone = true;
-        g.pages++;
-        radio(`Journal page ${g.pages}/${TOTAL_PAGES}`, PAGES[it.n ?? 0].text, 'journal');
-        setStage(g);
-        if (g.pages < TOTAL_PAGES && g.zone) {
+        g.pieces++;
+        radio(story.pieceLabel(g.pieces, totalPieces(g)), g.stage.pieces[it.n ?? 0].text, 'journal');
+        placeObjective(g);
+        if (g.pieces < totalPieces(g) && g.zone) {
           const dx = g.zone.x - p.x, dy = g.zone.y - p.y;
           radio('Command', `Next search zone is about ${toMetres(Math.hypot(dx, dy))} m ${compass(dx, dy)}. Expect resistance.`);
-        } else radio('Command', STORY.formulaDone);
+        } else radio('Command', story.allFound);
         p.inf = Math.max(0, p.inf - PICKUP.pageCure);
         break;
       }
-      case 'antidote':
+      case 'goal':
         if (!g.boss.dead) {
-          if (!it.warned) { it.warned = true; radio('Vault', STORY.vaultLocked); }
+          if (!it.warned) { it.warned = true; radio(story.lockedWho, story.locked); }
         } else { it.gone = true; endGame(g, 'win'); }
         break;
     }

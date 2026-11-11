@@ -1,6 +1,7 @@
 import type { FlowField } from '../ai/flowfield';
 import type { Difficulty, EnemyKind } from '../config';
 import type { RNG } from '../core/rng';
+import type { StageDef } from '../stages';
 import type { Level } from '../world/level';
 import type { Vec, World } from '../world/world';
 
@@ -22,14 +23,22 @@ export interface Enemy {
   hp: number; max: number; sp: number;
   cd: number; hit: number; ang: number; wob: number;
   alert: boolean;
-  /** Boss only. */
-  charge: number; chargeCd: number;
+  /** Boss charge: time left, cooldown, wind-up (Abomination telegraph) and locked heading. */
+  charge: number; chargeCd: number; windup: number; lockAng: number;
+  /** Abomination scream cooldown. */
+  screamCd: number;
   dead: boolean;
 }
 
-export interface Bullet { x: number; y: number; vx: number; vy: number; life: number; dmg: number; from: 'player' | 'enemy' }
+export interface Bullet {
+  x: number; y: number; vx: number; vy: number; life: number; dmg: number; from: 'player' | 'enemy';
+  /** Spitter acid: drawn as a glob and adds infection on hit. */
+  acid?: boolean;
+  inf?: number;
+}
 
-export type ItemType = 'ammo' | 'med' | 'vial' | 'page' | 'antidote';
+/** `piece`: the stage's collectible (journal page, fuse…); `goal`: the final pickup in the compound. */
+export type ItemType = 'ammo' | 'med' | 'vial' | 'piece' | 'goal';
 export interface Item { type: ItemType; x: number; y: number; n?: number; gone?: boolean; warned?: boolean }
 
 export interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; c: string; s: number }
@@ -49,6 +58,7 @@ export interface Hooks {
 }
 
 export interface Game {
+  stage: StageDef;
   level: Level;
   world: World;
   flow: FlowField;
@@ -69,8 +79,9 @@ export interface Game {
   popups: Popup[];
   boss: Enemy;
 
-  pages: number;
-  pagePos: Vec[];
+  /** Pieces collected so far, and where each one is hidden. */
+  pieces: number;
+  piecePos: Vec[];
   kills: number;
   zone: Zone | null;
   goal: string;

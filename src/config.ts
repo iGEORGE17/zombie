@@ -7,20 +7,16 @@ export const MW = 72;
 export const MH = 56;
 /** City block pitch in tiles: 2 road tiles + 7 block tiles. */
 export const CELL = 9;
-/** Block coordinates of the lab compound. */
-export const LAB = { i: 6, j: 5 };
-export const LAB_C = { x: (LAB.i * CELL + 5.5) * T, y: (LAB.j * CELL + 5.5) * T };
-export const CITY_SEED = 20261028;
 export const TAU = Math.PI * 2;
 
-export const Tile = { Ground: 0, Building: 1, Park: 2, Tree: 3, Wall: 4, Lab: 5 } as const;
+/** Tile ids. `Compound` is the stage's goal block (lab, tower base…); `Tree` is any solid prop on park tiles. */
+export const Tile = { Ground: 0, Building: 1, Park: 2, Tree: 3, Wall: 4, Compound: 5 } as const;
 export type TileId = (typeof Tile)[keyof typeof Tile];
 
 /** Display metres per tile (used in radio/arrow distances). */
 export const METRES_PER_TILE = 3;
 
 export const PLAYER = {
-  start: { x: 10.5 * T, y: 10.5 * T },
   radius: 11,
   hp: 100,
   speed: 165,
@@ -49,16 +45,22 @@ export const FIREPOWER = {
 export const MAX_POWER = FIREPOWER.levels.length - 1;
 export const BAT = { cooldown: 0.42, swing: 0.18, range: 48, arc: 1.1, damage: 32 };
 
-export type EnemyKind = 'walker' | 'runner' | 'brute' | 'scav' | 'boss';
+export type EnemyKind = 'walker' | 'runner' | 'brute' | 'spitter' | 'scav' | 'kane' | 'abomination';
 export interface KindStats { hp: number; sp: number; r: number; dmg?: number; inf?: number }
 export const KIND: Record<EnemyKind, KindStats> = {
   walker: { hp: 40, sp: 52, r: 11, dmg: 11, inf: 4 },
   runner: { hp: 26, sp: 108, r: 10, dmg: 8, inf: 3 },
   brute: { hp: 170, sp: 38, r: 15, dmg: 22, inf: 7 },
+  spitter: { hp: 34, sp: 46, r: 11, dmg: 6, inf: 3 },
   scav: { hp: 60, sp: 72, r: 11 },
-  boss: { hp: 650, sp: 62, r: 17 },
+  kane: { hp: 650, sp: 62, r: 17 },
+  abomination: { hp: 1500, sp: 44, r: 26, dmg: 22, inf: 9 },
 };
-export const isZombie = (k: EnemyKind) => k !== 'scav' && k !== 'boss';
+/** Armed humans (Ash Crew and Kane). */
+export const isHuman = (k: EnemyKind) => k === 'scav' || k === 'kane';
+export const isBoss = (k: EnemyKind) => k === 'kane' || k === 'abomination';
+/** Infected: everything that isn't human, including the Abomination. */
+export const isZombie = (k: EnemyKind) => !isHuman(k);
 
 /** Max distance any enemy can see the player (still needs line of sight). */
 export const SIGHT_RANGE = 480;
@@ -67,11 +69,27 @@ export const SCAV = {
   alertRange: 400, holdMax: 270, holdMin: 150, strafeSpeed: 0.6,
   fireRange: 460, fireCd: [0.9, 1.4] as const, spread: 0.08, damage: 9,
 };
-export const BOSS = {
+/** Kane, Stage 1 boss: charges and fires 5-round volleys. */
+export const KANE = {
   alertRange: 330, chargeRange: 300, chargeTime: 0.55, chargeCd: [4, 6] as const, chargeSpeed: 3.4,
   chargeDamage: 18, volleyCd: 1.35, volley: 5, volleyStep: 0.16, damage: 11,
 };
 export const ENEMY_BULLET = { speed: 400, life: 1.3 };
+
+/** Spitter: hangs back and lobs slow acid that raises infection. */
+export const SPITTER = {
+  holdMax: 270, holdMin: 150, range: 320, cd: [2.0, 2.8] as const,
+  speed: 230, life: 1.7, damage: 5, infection: 7,
+};
+
+/** The Abomination, Stage 2 boss: telegraphed charges, a heavy bite, and a scream that summons the horde. */
+export const ABOMINATION = {
+  alertRange: 380,
+  windup: 0.7, chargeTime: 0.8, chargeSpeed: 4.2, chargeCd: [4.5, 6.5] as const, chargeMin: 90, chargeMax: 360,
+  chargeDamage: 26, chargeInfection: 8,
+  biteCd: 1.1,
+  screamCd: [9, 12] as const, screamAdds: 5,
+};
 
 export const SPAWN = {
   initialDelay: 2,

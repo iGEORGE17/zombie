@@ -12,7 +12,7 @@ export function makeAutopilot() {
   let replan = 0;
   return (g: Game, input: Input, dt: number) => {
     const p = g.p;
-    const target = g.items.find((i) => i.type === 'page' || i.type === 'antidote') ?? g.zone;
+    const target = g.items.find((i) => i.type === 'piece' || i.type === 'goal') ?? g.zone;
 
     replan -= dt;
     if (target && replan <= 0) { flow.compute(g.world.grid, target.x, target.y); replan = 0.5; }

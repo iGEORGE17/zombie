@@ -25,7 +25,7 @@ Covers show only the title. They are rendered by the game itself (`tools/covers.
 
 ## 3. Form answers
 
-- **Title:** Antidote Run (this release is Stage 1: Dead City; the title stays the same as stages are added)
+- **Title:** Antidote Run (two stages: 1 · Dead City, 2 · Radio Tower, unlocked by beating Stage 1)
 - **Genre / tags:** Shooting, Zombie, Survival, Top-down, Action
 - **Orientation (mobile):** Landscape
 - **Platforms:** Desktop and mobile (keyboard + mouse, touch)
@@ -38,6 +38,8 @@ Covers show only the title. They are rendered by the game itself (`tools/covers.
 ### Description
 
 > You've been bitten, and the infection climbs every second. Before she vanished, Dr. Ada Okoro split the antidote formula across three journal pages hidden in Lazarus City. Follow the trail page by page, fight through the undead horde and the Ash Crew's armed scavengers, then storm the lab and take the cure from their leader, Kane. Every two Ash Crew you take down powers up your gun, from hot rounds to a triple shot, and you'll want all of it for Kane. Grab suppressant vials to hold off the infection and ammo to keep firing; when you run dry, swing the bat. Auto-aim locks onto the nearest threat and on-screen hints always tell you what to do next. New to it? Beginner mode gives you a slower horde, 1000 rounds and 12 minutes before you turn.
+
+> Beat Dead City to unlock Stage 2, Radio Tower: hunt three relay fuses through the Ironworks District, dodge acid-spitting zombies, and bring down the Abomination to broadcast the cure.
 
 ### Controls
 

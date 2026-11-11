@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { CITY_SEED, DIFFICULTY, type DifficultyId, KIND } from '../src/config';
+import { DIFFICULTY, type DifficultyId, KIND } from '../src/config';
 import { mulberry32 } from '../src/core/rng';
 import { newGame } from '../src/game/state';
 import type { EndReason, Hooks } from '../src/game/types';
 import { update } from '../src/game/update';
 import { Input } from '../src/input/input';
-import { buildCity } from '../src/world/city';
-import type { Level } from '../src/world/level';
-import { World } from '../src/world/world';
+import { makeLevel } from '../src/world/level';
+import { STAGES } from '../src/stages';
 
-const level: Level = { seed: CITY_SEED, world: new World(buildCity(mulberry32(CITY_SEED))), layers: null };
+const level = makeLevel(STAGES[0], true);
 
 function setup(seed = 7, diff: DifficultyId = 'standard') {
   const log: string[] = [];
@@ -22,9 +21,9 @@ function setup(seed = 7, diff: DifficultyId = 'standard') {
 describe('simulation (headless)', () => {
   it('sets up a run: 3 pages placed, boss present, first page item out', () => {
     const { g, log } = setup();
-    expect(g.pagePos).toHaveLength(3);
+    expect(g.piecePos).toHaveLength(3);
     expect(g.enemies).toContain(g.boss);
-    expect(g.items.filter((i) => i.type === 'page')).toHaveLength(1);
+    expect(g.items.filter((i) => i.type === 'piece')).toHaveLength(1);
     expect(log).toContain('Command');
   });
 
@@ -44,27 +43,28 @@ describe('simulation (headless)', () => {
     const input = new Input();
     let steps = 0;
     g.items = []; // no vials
-    while (!g.over && steps < 20000) { update(g, input, 0.05); steps++; }
+    const dt = 0.1;
+    while (!g.over && steps < 20000) { update(g, input, dt); steps++; }
     expect(ends).toEqual(['inf']);
-    expect(steps * 0.05).toBeCloseTo(seconds, 0);
-  });
+    expect(Math.abs(steps * dt - seconds)).toBeLessThan(0.5);
+  }, 20000);
 
   it('picking up all pages unlocks the lab stage', () => {
     const { g } = setup();
     const input = new Input();
     for (let k = 0; k < 3; k++) {
-      const page = g.items.find((i) => i.type === 'page')!;
+      const page = g.items.find((i) => i.type === 'piece')!;
       g.p.x = page.x; g.p.y = page.y;
       update(g, input, 0.01);
     }
-    expect(g.pages).toBe(3);
-    expect(g.items.some((i) => i.type === 'antidote')).toBe(true);
+    expect(g.pieces).toBe(3);
+    expect(g.items.some((i) => i.type === 'goal')).toBe(true);
   });
 
   it('antidote only wins after Kane is dead', () => {
     const { g, ends } = setup();
-    g.pages = 3;
-    g.items = [{ type: 'antidote', x: g.p.x, y: g.p.y }];
+    g.pieces = 3;
+    g.items = [{ type: 'goal', x: g.p.x, y: g.p.y }];
     g.enemies = [g.boss];
     const input = new Input();
     update(g, input, 0.01);

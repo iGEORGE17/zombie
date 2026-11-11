@@ -50,12 +50,12 @@ export class World {
     return isSolid(this.tileAt(tx, ty)) ? null : { x: (tx + 0.5) * T, y: (ty + 0.5) * T };
   }
 
-  /** Random walkable, non-lab tile centre inside a tile rect (inclusive). */
+  /** Random walkable tile centre inside a tile rect (inclusive), outside the goal compound. */
   walkableTileIn(r: RNG, x0: number, y0: number, x1: number, y1: number): Vec {
     for (let k = 0; k < 200; k++) {
       const x = Math.floor(range(r, x0, x1 + 1)), y = Math.floor(range(r, y0, y1 + 1));
       const t = this.tileAt(x, y);
-      if (!isSolid(t) && t !== Tile.Lab) return { x: (x + 0.5) * T, y: (y + 0.5) * T };
+      if (!isSolid(t) && t !== Tile.Compound) return { x: (x + 0.5) * T, y: (y + 0.5) * T };
     }
     return { x: (x0 + 0.5) * T, y: (y0 + 0.5) * T };
   }

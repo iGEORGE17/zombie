@@ -1,7 +1,8 @@
-import { LAB_C, MAX_POWER, T } from '../config';
-import { killsToNextLevel } from './firepower';
+import { MAX_POWER, T } from '../config';
 import { compass, toMetres } from '../core/math';
-import { TOTAL_PAGES } from './missions';
+import { compoundCentre } from '../stages';
+import { killsToNextLevel } from './firepower';
+import { totalPieces } from './missions';
 import type { Game, Item, ItemType } from './types';
 
 export interface Hint { text: string; urgent: boolean }
@@ -53,25 +54,27 @@ export function nextHint(g: Game, touch = false): Hint {
     };
   }
 
-  if (g.t < 13 && g.p.power === 0) {
-    return { urgent: false, text: 'Tip: the red-headed figures are the armed Ash Crew. Every 2 you kill powers up your gun, which you will need against their leader, Kane.' };
-  }
+  const { story, piece, boss } = g.stage;
+  if (g.t < 13 && g.p.power === 0) return { urgent: false, text: story.tip };
 
-  if (g.pages < TOTAL_PAGES) {
-    const page = g.items.find((i) => i.type === 'page');
+  const total = totalPieces(g);
+  if (g.pieces < total) {
+    const it = g.items.find((i) => i.type === 'piece');
     const z = g.zone;
-    if (page && z) {
-      const n = g.pages + 1;
-      if (dist(g, page.x, page.y) < 5 * T) return { urgent: false, text: `Page ${n} is right here, ${where(g, page.x, page.y)}. Walk over the glowing paper.` };
-      if (dist(g, z.x, z.y) < z.r) return { urgent: false, text: `You're in the search zone. Page ${n} is ${where(g, page.x, page.y)}; look for the glow.` };
-      return { urgent: false, text: `Head to the amber search zone, ${where(g, z.x, z.y)}. Page ${n} of ${TOTAL_PAGES} is inside.` };
+    if (it && z) {
+      const n = g.pieces + 1, Noun = piece.noun[0].toUpperCase() + piece.noun.slice(1);
+      if (dist(g, it.x, it.y) < 5 * T) return { urgent: false, text: `${Noun} ${n} is right here, ${where(g, it.x, it.y)}. Walk over the ${piece.look}.` };
+      if (dist(g, z.x, z.y) < z.r) return { urgent: false, text: `You're in the search zone. ${Noun} ${n} is ${where(g, it.x, it.y)}; look for the glow.` };
+      return { urgent: false, text: `Head to the amber search zone, ${where(g, z.x, z.y)}. ${Noun} ${n} of ${total} is inside.` };
     }
   }
 
+  const c = compoundCentre(g.stage);
   if (!g.boss.dead) {
     const power = p.power >= MAX_POWER ? 'Firepower is maxed.' : `Firepower Lv ${p.power}/${MAX_POWER}: ${killsToNextLevel(g)} more Ash Crew kill${killsToNextLevel(g) === 1 ? '' : 's'} to power up.`;
-    if (g.boss.alert && dist(g, g.boss.x, g.boss.y) < 12 * T) return { urgent: false, text: `Kane charges when you get close. Keep moving sideways and keep firing. ${power}` };
-    return { urgent: false, text: `All pages found! Head to the lab (teal square on the minimap), ${where(g, LAB_C.x, LAB_C.y)}. Defeat Kane to open the vault. ${power}` };
+    if (g.boss.alert && dist(g, g.boss.x, g.boss.y) < 12 * T) return { urgent: false, text: `${story.fightHint} ${power}` };
+    const Boss = boss.name[0].toUpperCase() + boss.name.slice(1);
+    return { urgent: false, text: `${story.goalHint}, ${where(g, c.x, c.y)}. ${Boss} is waiting there. ${power}` };
   }
-  return { urgent: false, text: `Kane is down! Grab the antidote in the lab courtyard, ${where(g, LAB_C.x, LAB_C.y)}.` };
+  return { urgent: false, text: `${story.finalHint}, ${where(g, c.x, c.y)}.` };
 }

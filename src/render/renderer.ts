@@ -59,8 +59,13 @@ export function render(ctx: CanvasRenderingContext2D, mctx: CanvasRenderingConte
 
   // Things that glow through the dark
   toWorld();
-  for (const it of g.items) if (it.type === 'page' || it.type === 'antidote') drawItem(ctx, g, it, true);
+  for (const it of g.items) if (it.type === 'piece' || it.type === 'goal') drawItem(ctx, g, it, true);
   for (const b of g.bullets) {
+    if (b.acid) {
+      ctx.fillStyle = 'rgba(166,216,74,.35)'; ctx.beginPath(); ctx.arc(b.x, b.y, 8, 0, 7); ctx.fill();
+      ctx.fillStyle = '#b6e05a'; ctx.beginPath(); ctx.arc(b.x, b.y, 4.5, 0, 7); ctx.fill();
+      continue;
+    }
     // Player rounds get thicker as firepower (damage) rises.
     ctx.strokeStyle = b.from === 'player' ? '#ffd27a' : '#ff6a4d';
     ctx.lineWidth = b.from === 'player' ? 2.5 * Math.sqrt(b.dmg / 24) : 2.5;
@@ -83,8 +88,10 @@ export function render(ctx: CanvasRenderingContext2D, mctx: CanvasRenderingConte
   if (p.target && !p.target.dead) drawReticle(ctx, p.target.x, p.target.y, p.target.r + 7, g.t);
   const b = g.boss;
   if (!b.dead && b.alert) {
-    ctx.fillStyle = '#000a'; ctx.fillRect(b.x - 30, b.y - 34, 60, 6);
-    ctx.fillStyle = '#ffb547'; ctx.fillRect(b.x - 30, b.y - 34, (60 * b.hp) / b.max, 6);
+    // Health bar scaled to the boss (Kane: 60 px wide, 34 px up).
+    const bw = Math.max(60, b.r * 3.5), by = b.y - b.r - 17;
+    ctx.fillStyle = '#000a'; ctx.fillRect(b.x - bw / 2, by, bw, 6);
+    ctx.fillStyle = '#ffb547'; ctx.fillRect(b.x - bw / 2, by, (bw * b.hp) / b.max, 6);
   }
 
   // Screen-space overlays

@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { CITY_SEED, DIFFICULTY, LAB_C, T } from '../src/config';
+import { DIFFICULTY, T } from '../src/config';
 import { mulberry32 } from '../src/core/rng';
 import { mkEnemy } from '../src/game/enemies';
 import { nextHint } from '../src/game/guide';
 import { pickTarget, updatePlayer } from '../src/game/player';
 import { newGame } from '../src/game/state';
 import { Input } from '../src/input/input';
-import { buildCity } from '../src/world/city';
-import type { Level } from '../src/world/level';
-import { World } from '../src/world/world';
+import { makeLevel } from '../src/world/level';
+import { STAGES, compoundCentre } from '../src/stages';
 
-const level: Level = { seed: CITY_SEED, world: new World(buildCity(mulberry32(CITY_SEED))), layers: null };
+const level = makeLevel(STAGES[0], true);
 const setup = () => {
   const g = newGame(level, { radio() {}, objective() {}, end() {} }, { diff: DIFFICULTY.beginner, rng: mulberry32(5) });
   g.enemies = [];
@@ -85,7 +84,7 @@ describe('guide hints', () => {
   it('inside the zone it gives the exact direction to the page', () => {
     const g = setup();
     g.t = 20;
-    const page = g.items.find((i) => i.type === 'page')!;
+    const page = g.items.find((i) => i.type === 'piece')!;
     g.zone = { x: page.x, y: page.y, r: 20 * T };
     g.p.x = page.x + 8 * T; g.p.y = page.y;
     expect(nextHint(g).text).toMatch(/in the search zone\. Page 1 is \d+ m west/);
@@ -104,11 +103,12 @@ describe('guide hints', () => {
 
   it('after all pages: go to the lab, then grab the antidote once Kane is down', () => {
     const g = setup();
-    g.t = 20; g.pages = 3;
-    g.items = g.items.filter((i) => i.type !== 'page');
+    g.t = 20; g.pieces = 3;
+    g.items = g.items.filter((i) => i.type !== 'piece');
     expect(nextHint(g).text).toMatch(/Head to the lab.*Firepower Lv 0\/4: 2 more Ash Crew kills/);
     g.boss.dead = true;
-    g.p.x = LAB_C.x - 20 * T; g.p.y = LAB_C.y;
+    const lab = compoundCentre(STAGES[0]);
+    g.p.x = lab.x - 20 * T; g.p.y = lab.y;
     expect(nextHint(g).text).toMatch(/Grab the antidote.*\d+ m east/);
   });
 });

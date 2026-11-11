@@ -1,0 +1,68 @@
+import type { StageDef } from './types';
+
+/** Stage 2: power the Ironworks radio tower and broadcast the formula. */
+export const RADIO_TOWER: StageDef = {
+  id: 'radio-tower',
+  number: 2,
+  name: 'Radio Tower',
+  blurb: 'Power the radio tower. Boss: the Abomination.',
+  brief: [
+    "The antidote is safe, but one vial won't save a city. The formula has to go out over the air, and the **Ironworks radio tower** is dead: its three relay fuses were scattered when the district fell. Find them, power the tower and broadcast the cure to every survivor in range.",
+    'Something huge has made its nest at the base of the tower: **the Abomination**. The Ash Crew is still looting the yards, and the infection is still in your blood.',
+  ],
+  seed: 31415926,
+  // Industrial: few open yards, big undivided warehouses.
+  city: { parkChance: 0.12, alleyChance: 0.25 },
+  goal: { i: 1, j: 4 },
+  start: { x: 55, y: 10 },
+  areas: { startWalkers: [48, 4, 64, 18], roamingScavs: [1, 1, 44, 54] },
+  theme: {
+    mapName: 'Ironworks District',
+    ground: '#151517',
+    roadSpeck: 'rgba(255,240,220,.03)',
+    lane: '#3a3428',
+    block: ['#201e1d', '#272422'],
+    park: ['#1d1a16', '#28241d'],
+    wall: ['#08080a', '#2b1d14'],
+    compoundFloor: ['#211c1c', '#2d2424'],
+    roof: { hue: 25, sat: 10, acSat: 6, base: 14 },
+    cars: ['#40291f', '#2e3236', '#3d3528'],
+    props: 'crates',
+    compound: 'tower',
+    goalRgb: '255,90,70',
+    mini: {
+      ground: [40, 38, 36], road: [24, 23, 22], building: [86, 78, 70], park: [44, 40, 32],
+      prop: [70, 58, 40], wall: [8, 8, 10], compound: [96, 40, 36],
+    },
+  },
+  piece: { noun: 'fuse', hud: 'Fuses', look: 'glowing fuse', style: 'fuse' },
+  pieces: [
+    { cell: [4, 1], text: "Tower log, Ruiz: pulled fuse one so the Ash Crew couldn't jam our channel. Hid it in the rail yard. Petra and Sam took the other two." },
+    { cell: [6, 4], text: "Petra's fuse. Her note says the junction box is at the base of the mast, south-west yard. Something has been nesting there since the outbreak." },
+    { cell: [3, 5], text: "Sam's fuse. He never made it to the tower. Three fuses: enough to put the formula on every frequency." },
+  ],
+  campBase: 2,
+  goalItem: { style: 'console' },
+  boss: { kind: 'abomination', name: 'the Abomination', guards: [] },
+  spawn: { spitterChance: 0.18, spitterAfter: 15 },
+  story: {
+    intro: 'Ironworks District. The radio tower is dead and its relay fuses are scattered across the yards. Fuse one is in the marked zone. Move.',
+    pieceLabel: (n, total) => `Relay fuse ${n}/${total}`,
+    pieceGoal: (n) => `Find relay fuse ${n} in the search zone`,
+    allFound: 'All three fuses. The tower is in the south-west yard. Whatever is screaming down there is sitting on the junction box.',
+    bossGoal: 'Reach the radio tower. Kill the Abomination and start the broadcast',
+    lockedWho: 'Tower',
+    locked: 'The Abomination is right on top of the junction box. Put it down first.',
+    bossDown: "It's down. Get to the tower console and throw the switch.",
+    finalGoal: 'Throw the broadcast switch at the tower console',
+    tip: 'Tip: spitters (swollen yellow throats) lob acid that raises your infection. Ash Crew kills still power up your gun.',
+    goalHint: 'All fuses found! Head to the radio tower (red square on the minimap)',
+    fightHint: 'The Abomination glows red before it charges: sidestep, then unload. Its scream calls the horde.',
+    finalHint: 'The Abomination is dead! Throw the broadcast switch at the tower console',
+  },
+  win: {
+    eye: 'Broadcast live',
+    title: 'Signal sent',
+    text: "The tower hums back to life and Dr. Okoro's formula goes out on every frequency. Labs across the region start brewing the cure. Lazarus City isn't saved yet, but it's no longer alone.",
+  },
+};

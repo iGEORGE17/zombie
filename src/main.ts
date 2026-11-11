@@ -2,7 +2,7 @@ import '@fontsource/saira-stencil-one/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-600.css';
 import './styles.css';
-import { CITY_SEED, DIFFICULTY } from './config';
+import { DIFFICULTY } from './config';
 import { $ } from './core/dom';
 import { newGame } from './game/state';
 import type { Game, Hooks } from './game/types';
@@ -13,10 +13,15 @@ import { attachPointer } from './input/pointer';
 import { attachTouch } from './input/touch';
 import { platform } from './platform/crazygames';
 import { measureView, render } from './render/renderer';
-import { loadAimMode, loadDifficulty, saveAimMode, saveDifficulty } from './save/prefs';
+import {
+  isUnlocked, loadAimMode, loadCleared, loadDifficulty, loadStage, markCleared, saveAimMode, saveDifficulty, saveStage,
+} from './save/prefs';
+import { type StageDef, nextStage, stageById } from './stages';
 import { Hud } from './ui/hud';
 import { Radio } from './ui/radio';
-import { hideScreens, mountDifficultyPicker, setPaused, showEnd, showStageCard } from './ui/screens';
+import {
+  hideScreens, mountDifficultyPicker, mountStagePicker, setPaused, showEnd, showStageBrief, showStageCard,
+} from './ui/screens';
 import { type Level, makeLevel } from './world/level';
 
 type State = 'menu' | 'play' | 'pause' | 'end';
@@ -26,6 +31,7 @@ const ctx = canvas.getContext('2d')!;
 const mctx = $<HTMLCanvasElement>('mm').getContext('2d')!;
 const startBtn = $<HTMLButtonElement>('startBtn');
 const againBtn = $<HTMLButtonElement>('againBtn');
+const nextBtn = $<HTMLButtonElement>('nextBtn');
 const hud = new Hud();
 const radio = new Radio($('radio'));
 const input = new Input();
@@ -33,9 +39,17 @@ input.aimMode = loadAimMode();
 
 let state: State = 'menu';
 let difficulty = loadDifficulty();
+let stage: StageDef = loadStage();
 let view = measureView(canvas);
-let level: Level;
 let game: Game;
+
+/** Each stage's city is generated and painted once, on first use. */
+const levels = new Map<StageDef, Level>();
+const levelFor = (s: StageDef) => {
+  let l = levels.get(s);
+  if (!l) { l = makeLevel(s); levels.set(s, l); }
+  return l;
+};
 
 const hooks: Hooks = {
   radio: (who, text, cls) => radio.push(who, text, cls),
@@ -44,21 +58,38 @@ const hooks: Hooks = {
     state = 'end';
     input.reset();
     platform.gameplayStop();
-    if (reason === 'win') platform.happytime();
+    if (reason === 'win') {
+      platform.happytime();
+      markCleared(game.stage.id);
+      refreshStagePicker();
+    }
     showEnd(game, reason);
   },
 };
 
 function freshGame(): Game {
   radio.clear();
-  return newGame(level, hooks, { diff: DIFFICULTY[difficulty] });
+  return newGame(levelFor(stage), hooks, { diff: DIFFICULTY[difficulty] });
+}
+
+/** Menu selection: remember it and show that stage's city behind the menu. */
+function selectStage(s: StageDef) {
+  stage = s;
+  saveStage(s.id);
+  showStageBrief(s);
+  if (state === 'menu') game = freshGame();
+}
+
+function refreshStagePicker() {
+  const cleared = loadCleared();
+  mountStagePicker(stage.id, (s) => isUnlocked(s, cleared), (id) => selectStage(stageById(id)));
 }
 
 function start() {
   game = freshGame();
   state = 'play';
   hideScreens();
-  showStageCard();
+  showStageCard(stage);
   canvas.focus?.();
   last = performance.now();
   platform.gameplayStart();
@@ -81,12 +112,19 @@ function resume() {
   platform.gameplayStart();
 }
 
-/** Retry goes through a midgame ad (a natural break). Without ads it continues immediately. */
-async function retry() {
-  againBtn.disabled = true;
+/** Between runs is a natural break: show a midgame ad (continues immediately when there is none). */
+async function afterBreak(then: () => void) {
+  againBtn.disabled = nextBtn.disabled = true;
   await platform.midgameAd();
-  againBtn.disabled = false;
-  start();
+  againBtn.disabled = nextBtn.disabled = false;
+  then();
+}
+
+const retry = () => afterBreak(start);
+function goNext() {
+  const next = nextStage(stage);
+  if (!next) return;
+  afterBreak(() => { selectStage(next); start(); });
 }
 
 let last = performance.now();
@@ -110,7 +148,8 @@ function frame(now: number) {
 function boot() {
   // SDK resolves in the background; the game never blocks on it (it can be slow or blocked).
   void platform.init();
-  level = makeLevel(CITY_SEED);
+  showStageBrief(stage);
+  refreshStagePicker();
   game = freshGame(); // attract mode: a live, paused city behind the menu
 
   mountDifficultyPicker(difficulty, (id) => { difficulty = id; saveDifficulty(id); });
@@ -129,6 +168,7 @@ function boot() {
   addEventListener('resize', () => { view = measureView(canvas); });
   startBtn.onclick = start;
   againBtn.onclick = retry;
+  nextBtn.onclick = goNext;
   $('resumeBtn').onclick = resume;
   startBtn.disabled = false;
   requestAnimationFrame(frame);

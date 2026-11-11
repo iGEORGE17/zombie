@@ -1,16 +1,25 @@
-import { CELL, LAB, MH, MW, Tile } from '../config';
+import { CELL, MH, MW, Tile } from '../config';
 import { type RNG, range, rangeInt } from '../core/rng';
 
 /** A building roof: tile rect, shade 0..1, and rooftop AC units [x, y, size] as fractions. */
 export interface Roof { x: number; y: number; w: number; h: number; s: number; ac: [number, number, number][] }
 export interface City { grid: Uint8Array; roofs: Roof[]; trees: [number, number][] }
 
+export interface CityOptions {
+  /** City block [i, j] of the goal compound. */
+  goal: { i: number; j: number };
+  /** Chance a block is a park / yard instead of buildings. */
+  parkChance: number;
+  /** Chance a large building is split by an alley. */
+  alleyChance: number;
+}
+
 /**
  * Lay out the city on a CELL-pitch grid: 2-tile roads, 7×7 blocks.
- * Each block is a park (20%), or a building, sometimes split by an alley.
+ * Each block is a park, or a building, sometimes split by an alley.
  * The RNG call order is part of the city's identity; changing it changes every seed.
  */
-export function buildCity(r: RNG): City {
+export function buildCity(r: RNG, opts: CityOptions): City {
   const grid = new Uint8Array(MW * MH);
   const roofs: Roof[] = [];
   const trees: [number, number][] = [];
@@ -26,8 +35,8 @@ export function buildCity(r: RNG): City {
       const x0 = i * CELL + 2, y0 = j * CELL + 2;
       const x1 = Math.min(x0 + 6, MW - 2), y1 = Math.min(y0 + 6, MH - 2);
 
-      if (i === LAB.i && j === LAB.j) {
-        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, Tile.Lab);
+      if (i === opts.goal.i && j === opts.goal.j) {
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, Tile.Compound);
         for (const [cx, cy] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) {
           set(cx, cy, Tile.Building);
           roofs.push({ x: cx, y: cy, w: 1, h: 1, s: 0.2, ac: [] });
@@ -35,7 +44,7 @@ export function buildCity(r: RNG): City {
         continue;
       }
 
-      if (r() < 0.2) {
+      if (r() < opts.parkChance) {
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, Tile.Park);
         const n = rangeInt(r, 3, 5);
         for (let k = 0; k < n; k++) {
@@ -56,7 +65,7 @@ export function buildCity(r: RNG): City {
         for (let k = 0; k < n; k++) ac.push([range(r, 0.15, 0.7), range(r, 0.15, 0.7), range(r, 0.12, 0.22)]);
         roofs.push({ x, y, w, h, ac, s: r() });
       };
-      if (r() < 0.45 && ix1 - ix0 >= 4 && iy1 - iy0 >= 4) {
+      if (r() < opts.alleyChance && ix1 - ix0 >= 4 && iy1 - iy0 >= 4) {
         if (r() < 0.5) {
           const ax = rangeInt(r, ix0 + 2, ix1 - 2);
           for (let y = iy0; y <= iy1; y++) set(ax, y, Tile.Ground);

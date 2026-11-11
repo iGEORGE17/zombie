@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CITY_SEED, DIFFICULTY, FIREPOWER, MAX_POWER } from '../src/config';
+import { DIFFICULTY, FIREPOWER, MAX_POWER } from '../src/config';
 import { mulberry32 } from '../src/core/rng';
 import { damageEnemy } from '../src/game/combat';
 import { mkEnemy } from '../src/game/enemies';
@@ -7,11 +7,10 @@ import { killsToNextLevel } from '../src/game/firepower';
 import { newGame } from '../src/game/state';
 import { update } from '../src/game/update';
 import { Input } from '../src/input/input';
-import { buildCity } from '../src/world/city';
-import type { Level } from '../src/world/level';
-import { World } from '../src/world/world';
+import { makeLevel } from '../src/world/level';
+import { STAGES } from '../src/stages';
 
-const level: Level = { seed: CITY_SEED, world: new World(buildCity(mulberry32(CITY_SEED))), layers: null };
+const level = makeLevel(STAGES[0], true);
 function setup() {
   const radio: string[] = [];
   const g = newGame(level, { radio: (who) => radio.push(who), objective() {}, end() {} }, { diff: DIFFICULTY.standard, rng: mulberry32(9) });

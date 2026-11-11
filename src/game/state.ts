@@ -1,9 +1,10 @@
 import { FlowField } from '../ai/flowfield';
-import { DIFFICULTY, type EnemyKind, type Difficulty, LAB_C, MH, MW, PLAYER, SPAWN, T, TAU } from '../config';
+import { DIFFICULTY, type Difficulty, type EnemyKind, PLAYER, SPAWN, T, TAU } from '../config';
 import { type RNG, range } from '../core/rng';
+import { compoundCentre, pieceArea, startPos } from '../stages';
 import type { Level } from '../world/level';
 import { mkEnemy } from './enemies';
-import { PAGES, STORY, pageArea, setStage } from './missions';
+import { placeObjective } from './missions';
 import type { EndReason, Game, Hooks, ItemType } from './types';
 
 export interface RunOptions {
@@ -12,24 +13,27 @@ export interface RunOptions {
   rng?: RNG;
 }
 
+/** Set up a run of the level's stage: pieces, Ash Crew camps, boss, supplies, opening walkers. */
 export function newGame(level: Level, hooks: Hooks, { diff = DIFFICULTY.standard, rng = Math.random }: RunOptions = {}): Game {
-  const { world } = level;
+  const { world, stage } = level;
   const mk = (kind: EnemyKind, x: number, y: number) => mkEnemy(rng, diff, kind, x, y);
-  const boss = mk('boss', LAB_C.x, LAB_C.y);
+  const lair = compoundCentre(stage);
+  const start = startPos(stage);
+  const boss = mk(stage.boss.kind, lair.x, lair.y);
   const g: Game = {
-    level, world, flow: new FlowField(), rng, hooks, diff, cam: { x: 0, y: 0, z: 1 },
+    stage, level, world, flow: new FlowField(), rng, hooks, diff, cam: { x: 0, y: 0, z: 1 },
     t: 0,
-    p: { x: PLAYER.start.x, y: PLAYER.start.y, r: PLAYER.radius, hp: PLAYER.hp, inf: 0, ammo: diff.startAmmo, cd: 0, ang: 0, hurt: 0, swing: 0, target: null, power: 0, scavKills: 0 },
+    p: { x: start.x, y: start.y, r: PLAYER.radius, hp: PLAYER.hp, inf: 0, ammo: diff.startAmmo, cd: 0, ang: 0, hurt: 0, swing: 0, target: null, power: 0, scavKills: 0 },
     enemies: [], bullets: [], items: [], fx: [], decals: [], popups: [], boss,
-    pages: 0, pagePos: [], kills: 0, zone: null, goal: '',
+    pieces: 0, piecePos: [], kills: 0, zone: null, goal: '',
     spawnT: SPAWN.initialDelay, flowT: 0, shake: 0, over: false,
   };
 
-  g.pagePos = PAGES.map((pg) => world.walkableTileIn(rng, ...pageArea(pg.cell)));
+  g.piecePos = stage.pieces.map((pc) => world.walkableTileIn(rng, ...pieceArea(pc.cell)));
 
-  // Ash Crew camps guard each page, more for later pages
-  g.pagePos.forEach((pp, k) => {
-    for (let n = 0; n < 2 + k; n++) {
+  // Ash Crew camps guard each piece, more for later pieces
+  g.piecePos.forEach((pp, k) => {
+    for (let n = 0; n < stage.campBase + k; n++) {
       const a = range(rng, 0, TAU), d = range(rng, 2.5, 5) * T;
       const q = world.snap(pp.x + Math.cos(a) * d, pp.y + Math.sin(a) * d);
       if (q) g.enemies.push(mk('scav', q.x, q.y));
@@ -37,27 +41,28 @@ export function newGame(level: Level, hooks: Hooks, { diff = DIFFICULTY.standard
   });
   // Roaming scavs away from the start
   for (let n = 0; n < 5; n++) {
-    const q = world.walkableTileIn(rng, 14, 1, MW - 2, MH - 2);
+    const q = world.walkableTileIn(rng, ...stage.areas.roamingScavs);
     g.enemies.push(mk('scav', q.x, q.y));
   }
-  // Kane and his lab guards
+  // The boss and its guards
   g.enemies.push(boss);
-  for (let n = 0; n < 3; n++) g.enemies.push(mk('scav', LAB_C.x + range(rng, -60, 60), LAB_C.y + range(rng, -60, 60)));
-  // Supplies
+  for (const { kind, n } of stage.boss.guards)
+    for (let k = 0; k < n; k++) g.enemies.push(mk(kind, lair.x + range(rng, -60, 60), lair.y + range(rng, -60, 60)));
+  // Supplies anywhere on the map
   const supply: ItemType[] = ['ammo', 'ammo', 'med', 'vial'];
   for (let n = 0; n < 26; n++) {
-    const q = world.walkableTileIn(rng, 1, 1, MW - 2, MH - 2);
+    const q = world.walkableTileIn(rng, 1, 1, 70, 54);
     g.items.push({ type: supply[n % supply.length], x: q.x, y: q.y });
   }
   // A few walkers near the start
   for (let n = 0; n < 6; n++) {
-    const q = world.walkableTileIn(rng, 4, 4, 20, 20);
+    const q = world.walkableTileIn(rng, ...stage.areas.startWalkers);
     g.enemies.push(mk('walker', q.x, q.y));
   }
 
-  setStage(g);
+  placeObjective(g);
   g.flow.compute(world.grid, g.p.x, g.p.y);
-  hooks.radio('Command', STORY.intro);
+  hooks.radio('Command', stage.story.intro);
   return g;
 }
 
