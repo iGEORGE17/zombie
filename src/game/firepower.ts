@@ -1,5 +1,5 @@
 import { FIREPOWER, MAX_POWER } from '../config';
-import { burst } from './fx';
+import { burst, flash } from './fx';
 import type { Game } from './types';
 
 const PERKS = ['', 'Harder-hitting rounds.', 'Twin shot: two bullets per pull.', 'Triple shot: three bullets per pull.', 'Faster, heavier triple shot. Go take down Kane.'];
@@ -11,7 +11,9 @@ export function onScavKilled(g: Game) {
   const level = Math.min(MAX_POWER, Math.floor(p.scavKills / FIREPOWER.killsPerLevel));
   if (level <= p.power) return;
   p.power = level;
-  burst(g, p.x, p.y, '#ffb547', 18, 160);
+  burst(g, p.x, p.y, '#ffb547', 24, 180);
+  flash(g, p.x, p.y, 200, 0.5, '255,190,90');
+  g.events.push({ type: 'powerUp', level });
   g.popups.push({ x: p.x, y: p.y - 24, text: level === MAX_POWER ? 'MAX FIREPOWER' : 'FIREPOWER UP', life: 1.4, max: 1.4, c: '#ffb547' });
   g.hooks.radio(`Firepower Lv ${level}/${MAX_POWER}`, `${FIREPOWER.levels[level].name}. ${PERKS[level]}`, 'power');
 }

@@ -39,7 +39,7 @@ describe('aiming', () => {
     const g = setup(), input = new Input();
     const far = near(g, 200), close = near(g, -60);
     g.enemies = [far, close];
-    g.cam = { x: g.p.x - 400, y: g.p.y - 300, z: 1 };
+    Object.assign(g.cam, { x: g.p.x - 400, y: g.p.y - 300, z: 1 });
     input.mouse.x = far.x - g.cam.x; input.mouse.y = far.y - g.cam.y;
     expect(pickTarget(g, input)).toBe(far);
   });
@@ -48,7 +48,7 @@ describe('aiming', () => {
     const g = setup(), input = new Input();
     input.aimMode = 'manual';
     g.enemies = [near(g, -60)];
-    g.cam = { x: g.p.x - 400, y: g.p.y - 300, z: 1 };
+    Object.assign(g.cam, { x: g.p.x - 400, y: g.p.y - 300, z: 1 });
     input.mouse.x = 400; input.mouse.y = 300 + 100; // straight below the player
     updatePlayer(g, input, 0.01);
     expect(g.p.target).toBeNull();

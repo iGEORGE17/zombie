@@ -1,23 +1,33 @@
 import { clamp, toMetres } from '../core/math';
+import { reducedMotion } from '../core/env';
 import type { Game } from '../game/types';
 import type { View } from './renderer';
 
 type Ctx = CanvasRenderingContext2D;
 
-/** Torch-light vignette around the player; tints sickly green as infection rises. */
-export function drawDarkness(ctx: Ctx, g: Game, view: View, px: number, py: number) {
-  const z = view.z, inf = g.p.inf / 100;
-  const grad = ctx.createRadialGradient(px, py, 120 * z, px, py, 380 * z);
-  grad.addColorStop(0, 'rgba(4,5,10,0)');
-  grad.addColorStop(1, `rgba(${(4 + inf * 10) | 0},${(6 + inf * 18) | 0},10,.9)`);
+/** Red edge vignette of `a` opacity (screen space). */
+function edges(ctx: Ctx, view: View, rgb: string, a: number, inner = 0.35) {
+  if (a <= 0.01) return;
+  const { w, h } = view, r = Math.hypot(w, h) / 2;
+  const grad = ctx.createRadialGradient(w / 2, h / 2, r * inner, w / 2, h / 2, r);
+  grad.addColorStop(0, `rgba(${rgb},0)`);
+  grad.addColorStop(1, `rgba(${rgb},${a})`);
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, view.w, view.h);
+  ctx.fillRect(0, 0, w, h);
 }
 
-export function drawHurtFlash(ctx: Ctx, g: Game, view: View) {
-  if (g.p.hurt <= 0) return;
-  ctx.fillStyle = `rgba(180,30,25,${g.p.hurt * 0.9})`;
-  ctx.fillRect(0, 0, view.w, view.h);
+/** Damage flash, low-health pulse and the infection creeping in from the edges. */
+export function drawScreenFx(ctx: Ctx, g: Game, view: View) {
+  const p = g.p;
+  if (p.hurt > 0) edges(ctx, view, '200,30,25', p.hurt * 2.4, 0.2);
+  if (p.hp < 35 && p.hp > 0) {
+    const beat = reducedMotion ? 0.5 : (Math.sin(g.t * (5 + (35 - p.hp) * 0.15)) + 1) / 2;
+    edges(ctx, view, '150,10,10', (0.25 + beat * 0.25) * (1 - p.hp / 35) + 0.15, 0.3);
+  }
+  if (p.inf > 60) {
+    const k = (p.inf - 60) / 40, wob = reducedMotion ? 0 : Math.sin(g.t * 2.2) * 0.05;
+    edges(ctx, view, '60,110,30', Math.min(0.7, k * 0.6 + wob), 0.25);
+  }
 }
 
 /** Edge-of-screen arrow + distance pointing at the search zone when it is off screen. */

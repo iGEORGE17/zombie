@@ -9,7 +9,7 @@ Developer portal: https://developer.crazygames.com/
 npm run package   # typecheck + build + zip → antidote-run-crazygames.zip
 ```
 
-Upload the zip (or the contents of `dist/`). `index.html` is at the root, every path is relative, and the bundle is about 140 KB in 10 files.
+Upload the zip (or the contents of `dist/`). `index.html` is at the root, every path is relative, and the bundle is about 3 MB in 11 files (2.8 MB of that is the two music tracks).
 
 ## 2. Store media (already in `store/`)
 
@@ -30,14 +30,14 @@ Covers show only the title. They are rendered by the game itself (`tools/covers.
 - **Orientation (mobile):** Landscape
 - **Platforms:** Desktop and mobile (keyboard + mouse, touch)
 - **SDK:** Yes, HTML5 SDK v3
-- **Progress save:** Not applicable (each run is a single session). Do **not** select "Data Module"; the game keeps only the difficulty preference in `localStorage`.
-- **Ads:** Midgame ad between runs (when the player presses "Run it again"). No rewarded ads, no banners.
+- **Progress save:** Yes, **Data Module**. Cleared stages, best score, fastest clear and stars per stage and difficulty, plus settings. Written to `localStorage` and the SDK data module; the two are merged when the SDK is ready (`src/save/prefs.ts`).
+- **Ads:** Midgame ad between runs (when the player presses "Retry" or "Next stage" on the end screen). No rewarded ads, no banners.
 - **Login:** None. Guests and CrazyGames users play the same way.
 - **Language:** English
 
 ### Description
 
-> You've been bitten, and the infection climbs every second. Before she vanished, Dr. Ada Okoro split the antidote formula across three journal pages hidden in Lazarus City. Follow the trail page by page, fight through the undead horde and the Ash Crew's armed scavengers, then storm the lab and take the cure from their leader, Kane. Every two Ash Crew you take down powers up your gun, from hot rounds to a triple shot, and you'll want all of it for Kane. Grab suppressant vials to hold off the infection and ammo to keep firing; when you run dry, swing the bat. Auto-aim locks onto the nearest threat and on-screen hints always tell you what to do next. New to it? Beginner mode gives you a slower horde, 1000 rounds and 12 minutes before you turn.
+> You've been bitten, and the infection climbs every second. Before she vanished, Dr. Ada Okoro split the antidote formula across three journal pages hidden in Lazarus City. Follow the trail page by page, fight through the undead horde and the Ash Crew's armed scavengers, then storm the lab and take the cure from their leader, Kane. Every two Ash Crew you take down powers up your gun, from hot rounds to a triple shot, and you'll want all of it for Kane. Grab suppressant vials to hold off the infection and ammo to keep firing; when you run dry, swing the bat. Auto-aim locks onto the nearest threat and on-screen hints always tell you what to do next. Chain kills for a score multiplier, beat the par time and finish with the infection under control to earn all three stars. New to it? Beginner mode gives you a slower horde, 1000 rounds and 12 minutes before you turn.
 
 > Beat Dead City to unlock Stage 2, Radio Tower: hunt three relay fuses through the Ironworks District, dodge acid-spitting zombies, and bring down the Abomination to broadcast the cure.
 
@@ -47,21 +47,23 @@ Covers show only the title. They are rendered by the game itself (`tools/covers.
 > Space or hold left mouse button: shoot (auto-aims at the nearest enemy)
 > Mouse: point at an enemy to target it
 > T: switch auto-aim on/off (manual aim follows the mouse)
-> P: pause
-> Touch: left joystick to move, FIRE button auto-aims at the nearest enemy
+> P: pause (or the pause button under the minimap)
+> Touch: left joystick to move, FIRE button auto-aims at the nearest enemy, pause button under the minimap
 
 ## 4. Compliance checklist
 
 | Requirement | Status |
 |---|---|
-| Size ≤ 50 MB initial / 250 MB total, ≤ 1500 files | ~140 KB, 10 files |
+| Size ≤ 50 MB initial / 250 MB total, ≤ 1500 files | ~3 MB, 11 files |
 | Relative paths only | `base: './'`; checked in `dist/index.html` |
-| No external requests besides the SDK | Fonts are bundled (`@fontsource`); only `sdk.crazygames.com` is requested |
+| No external requests besides the SDK | Fonts and music are bundled; only `sdk.crazygames.com` is requested |
 | SDK v3 loaded in `<head>`, `init()` before use | `index.html` (async, so a slow or blocked SDK host can't stall the page), `src/platform/crazygames.ts` waits for it |
 | Game works if the SDK is missing, slow, or `disabled` | Every call is guarded; boot never waits on `init()` |
 | `gameplayStart` on start/resume, `gameplayStop` on pause/death/win/menu, not on focus loss | `src/main.ts` |
-| Midgame ad only at a natural break; game paused + muted during the ad; continues on `adError` | Retry → `platform.midgameAd()`; no audio yet, mute state is tracked for when audio lands |
-| `muteAudio` setting honoured | Tracked in `platform.muted` / `onMuteChange` (no audio yet; **wire this up when sound is added**) |
+| Midgame ad only at a natural break; game paused + muted during the ad; continues on `adError` | Retry / Next → `platform.midgameAd()`; master bus muted from `adStarted` until `adFinished`/`adError` |
+| `muteAudio` setting honoured | `src/audio/engine.ts` silences the master bus whenever `platform.muted`; the context also suspends while the tab is hidden |
+| Audio starts only after a user gesture | The `AudioContext` is created and resumed on the first pointer/key/touch (iOS-safe) |
+| Progress saved | Data module + `localStorage`, merged on SDK ready |
 | `happytime()` used sparingly | Once, on winning |
 | No custom fullscreen button | None |
 | Escape not used | Pause is P only (Escape exits fullscreen on CrazyGames) |
@@ -69,15 +71,24 @@ Covers show only the title. They are rendered by the game itself (`tools/covers.
 | AZERTY / other layouts | Uses physical key codes (ZQSD works on AZERTY) |
 | Physics consistent across 60/144/165 Hz | dt-based simulation; particle damping fixed to be dt-based |
 | Readable at 800×450 … 1920×1080 | Checked at 800×450, 907×510, 1280×720, 1920×1080, and 800×450 touch; menu switches to two columns on short frames |
-| Players reach gameplay in ≤ 1 click | One click on "Enter the city" |
+| Players reach gameplay in ≤ 1 click | One click on "Play" |
 | Mobile: touch controls, safe-area insets, no text selection | Yes |
 | No external links, other branding or third-party ads | None |
 | English | Yes |
 | PEGI 12 | Stylised top-down shapes, no realistic gore or language; fits PEGI 12 |
-| Original content | Original game, story and art |
+| Original content | Original game, story, art and sound effects; music is CC0 (see Credits) |
 
 ## 5. Before you submit
 
 1. Run the build through the CrazyGames **QA / preview tool** in the developer portal. Check that the SDK logs show `gameplayStart`/`gameplayStop`, and that the midgame ad on "Run it again" pauses the game and resumes it.
 2. Play one run on **Safari** (macOS or iOS): CrazyGames disables games on Safari if they misbehave there.
-3. When audio is added (Phase 1), mute it on `platform.onMuteChange` and resume the `AudioContext` on a user gesture (iOS).
+3. Toggle the CrazyGames mute setting in the QA tool and check the game goes silent and comes back.
+
+## 6. Credits
+
+Sound effects are synthesised in code (`src/audio/sfx.ts`). Music, both CC0 (public domain), from OpenGameArt:
+
+- Menu: "EmptyCity: Background Music" by yd, https://opengameart.org/content/emptycity-background-music
+- Runs: "Bio-Hazard (Menu/Stage)" by Centurion_of_war, https://opengameart.org/content/bio-hazard-menustage
+
+Both are loudness-normalised MP3 re-encodes in `src/assets/audio/`; the menu track has its trailing silence trimmed so it loops cleanly.

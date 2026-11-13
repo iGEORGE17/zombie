@@ -3,6 +3,7 @@ import { angleDiff } from '../core/math';
 import { range } from '../core/rng';
 import type { Input } from '../input/input';
 import { damageEnemy } from './combat';
+import { ejectCasing, flash, shake } from './fx';
 import type { Enemy, Game } from './types';
 
 /** How close (world px) the cursor must be to an enemy to hand-pick it over the auto target. */
@@ -33,7 +34,9 @@ export function pickTarget(g: Game, input: Input): Enemy | null {
 export function updatePlayer(g: Game, input: Input, dt: number) {
   const p = g.p;
   const mv = input.move();
+  const ox = p.x, oy = p.y;
   g.world.move(p, mv.x * PLAYER.speed * dt, mv.y * PLAYER.speed * dt);
+  p.step += Math.hypot(p.x - ox, p.y - oy) * 0.11;
 
   // Aim: auto-aim by default (always on touch); manual mode aims at the cursor.
   const auto = input.touchMode || input.aimMode === 'auto';
@@ -68,14 +71,23 @@ function fireGun(g: Game) {
       vx: Math.cos(a) * GUN.speed, vy: Math.sin(a) * GUN.speed, life: GUN.life, dmg: lv.damage, from: 'player',
     });
   }
-  // Muzzle flash
-  g.fx.push({ x: p.x + Math.cos(p.ang) * 18, y: p.y + Math.sin(p.ang) * 18, vx: 0, vy: 0, life: 0.05, max: 0.05, c: '#ffd27a', s: 7 });
+  // Muzzle flash, light, brass, recoil
+  const mx = p.x + Math.cos(p.ang) * 22, my = p.y + Math.sin(p.ang) * 22;
+  g.fx.push({ x: mx, y: my, vx: 0, vy: 0, life: 0.05, max: 0.05, c: '#ffe2a0', s: 6 + p.power });
+  p.flash = 0.06;
+  flash(g, mx, my, 150 + p.power * 15, 0.07);
+  ejectCasing(g, p.x + Math.cos(p.ang) * 8, p.y + Math.sin(p.ang) * 8, p.ang);
+  const kick = 2.5 + p.power * 0.6;
+  g.cam.kx -= Math.cos(p.ang) * kick; g.cam.ky -= Math.sin(p.ang) * kick;
+  shake(g, 0.6 + p.power * 0.25, 3);
+  g.events.push({ type: 'shot', x: p.x, y: p.y, power: p.power });
 }
 
 function swingBat(g: Game) {
   const p = g.p;
   p.cd = BAT.cooldown;
   p.swing = BAT.swing;
+  g.events.push({ type: 'batSwing', x: p.x, y: p.y });
   for (const e of g.enemies) {
     const dx = e.x - p.x, dy = e.y - p.y;
     if (Math.hypot(dx, dy) < BAT.range + e.r && angleDiff(Math.atan2(dy, dx), p.ang) < BAT.arc) damageEnemy(g, e, BAT.damage, p.ang);

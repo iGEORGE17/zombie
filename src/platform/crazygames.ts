@@ -21,6 +21,11 @@ interface CrazySDK {
   ad: {
     requestAd(type: 'midgame' | 'rewarded', cb: { adStarted?(): void; adFinished?(): void; adError?(e: AdError): void }): void;
   };
+  /** Data module: localStorage-shaped, synced to the player's CrazyGames account when logged in. */
+  data?: {
+    getItem(key: string): string | null;
+    setItem(key: string, value: string): void;
+  };
 }
 declare global {
   interface Window { CrazyGames?: { SDK: CrazySDK } }
@@ -44,6 +49,7 @@ function sdkScriptLoaded(): Promise<CrazySDK | undefined> {
 let playing = false;
 let muted = false;
 const muteListeners: ((muted: boolean) => void)[] = [];
+const readyListeners: (() => void)[] = [];
 
 const safe = (fn: (s: CrazySDK) => void) => {
   if (!sdk) return;
@@ -72,6 +78,7 @@ export const platform = {
       sdk.game.addSettingsChangeListener((s) => setMuted(s.muteAudio));
       // Player already in a run before the SDK was ready: report it now.
       if (playing) safe((s) => s.game.gameplayStart());
+      for (const fn of readyListeners) { try { fn(); } catch (e) { console.warn(e); } }
     } catch (e) {
       console.warn('[CrazyGames SDK] init failed; continuing without it', e);
       sdk = null;
@@ -79,6 +86,21 @@ export const platform = {
   },
 
   get active() { return sdk !== null; },
+
+  /** Called once the SDK is up (never, off CrazyGames). */
+  onReady(fn: () => void) {
+    if (sdk) fn(); else readyListeners.push(fn);
+  },
+
+  /** Data module read; null when the SDK or the module is unavailable. */
+  dataGet(key: string): string | null {
+    let v: string | null = null;
+    safe((s) => { v = s.data?.getItem(key) ?? null; });
+    return v;
+  },
+  dataSet(key: string, value: string) {
+    safe((s) => s.data?.setItem(key, value));
+  },
 
   /** Idempotent: safe to call on every resume. */
   gameplayStart() {

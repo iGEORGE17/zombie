@@ -136,6 +136,8 @@ export interface Difficulty {
   /** Seconds before runners / brutes join the horde. */
   runnerAfter: number;
   bruteAfter: number;
+  /** Multiplier on each stage's par time. */
+  parScale: number;
 }
 
 export const DIFFICULTY: Record<DifficultyId, Difficulty> = {
@@ -155,6 +157,7 @@ export const DIFFICULTY: Record<DifficultyId, Difficulty> = {
     spawnCap: 0.6,
     runnerAfter: 90,
     bruteAfter: 240,
+    parScale: 1.4,
   },
   standard: {
     id: 'standard',
@@ -172,5 +175,6 @@ export const DIFFICULTY: Record<DifficultyId, Difficulty> = {
     spawnCap: 1,
     runnerAfter: 40,
     bruteAfter: 120,
+    parScale: 1,
   },
 };

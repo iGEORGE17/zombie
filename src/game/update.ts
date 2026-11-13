@@ -5,6 +5,7 @@ import { updateEnemies } from './enemies';
 import { updateFx } from './fx';
 import { updateItems } from './items';
 import { updatePlayer } from './player';
+import { updateStreak } from './score';
 import { updateSpawner } from './spawner';
 import { endGame } from './state';
 import type { Game } from './types';
@@ -25,7 +26,8 @@ export function update(g: Game, input: Input, dt: number) {
   updateEnemies(g, dt);
   updateBullets(g, dt);
   g.enemies = g.enemies.filter((e) => !e.dead);
-  updateItems(g);
+  updateItems(g, dt);
+  updateStreak(g, dt);
   updateFx(g, dt);
 
   if (g.p.hp <= 0) endGame(g, 'hp');

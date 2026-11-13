@@ -2,8 +2,8 @@ interface Msg { who: string; text: string; cls: string; t: number }
 
 const VISIBLE = 3;
 /** Pickups and radio chatter clear fast; journal pages carry the story, so they stay a little longer. */
-const SHOW_MS = 1800;
-const JOURNAL_SHOW_MS = 5000;
+const SHOW_MS = 2600;
+const JOURNAL_SHOW_MS = 6000;
 /** Matches the .msg opacity transition. */
 const FADE_MS = 600;
 

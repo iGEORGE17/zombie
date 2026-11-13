@@ -7,6 +7,7 @@ import '@fontsource/saira-stencil-one/latin-400.css';
 import { DIFFICULTY, T } from '../src/config';
 import { mulberry32 } from '../src/core/rng';
 import { mkEnemy } from '../src/game/enemies';
+import { addCorpse, ejectCasing, flash, splat } from '../src/game/fx';
 import { newGame } from '../src/game/state';
 import type { Enemy } from '../src/game/types';
 import { render } from '../src/render/renderer';
@@ -23,7 +24,7 @@ canvas.width = w * dpr; canvas.height = h * dpr;
 const mini = document.createElement('canvas').getContext('2d')!;
 
 const rng = mulberry32(7);
-const g = newGame(makeLevel(STAGES[0]), { radio() {}, objective() {}, end() {} }, { diff: DIFFICULTY.standard, rng });
+const g = newGame(makeLevel(STAGES[0]), { radio() {}, objective() {}, end() {} }, { diff: DIFFICULTY.standard, rng, fxRng: mulberry32(11) });
 
 // Player on the crossroads at tile (37, 28), firing at a horde coming down the road.
 const P = { x: 37 * T, y: 28 * T };
@@ -62,6 +63,22 @@ for (let i = 0; i < 9; i++) {
   g.fx.push({ x: hit.x + Math.cos(a) * d, y: hit.y + Math.sin(a) * d, vx: 0, vy: 0, life: 0.3, max: 0.5, c: '#6f8a3c', s: 1.5 + rng() * 1.5 });
 }
 g.decals = [];
+// Aftermath: two bodies with splats, spent brass, muzzle flash and its light, twin-shot firepower.
+g.p.power = 2;
+g.p.flash = 0.05;
+flash(g, g.p.x + Math.cos(g.p.ang) * 30, g.p.y + Math.sin(g.p.ang) * 30, 190, 0.07);
+for (const [dx, dy] of [[2.2, 1.6], [-1.6, -2.2]]) {
+  const body = at('walker', dx, dy);
+  const a = Math.atan2(dy, dx);
+  addCorpse(g, body, a);
+  splat(g, body.x, body.y, a, true, body.r);
+}
+for (const c of g.corpses) { c.vx = c.vy = 0; }
+for (let i = 0; i < 6; i++) {
+  ejectCasing(g, g.p.x, g.p.y, g.p.ang);
+  const k = g.casings[g.casings.length - 1];
+  k.x += k.vx * 0.08 * (1 + i * 0.25); k.y += k.vy * 0.08 * (1 + i * 0.25); k.vx = k.vy = 0;
+}
 g.items = [
   { type: 'piece', x: g.p.x - 2.6 * T, y: g.p.y + 2.4 * T },
   { type: 'vial', x: g.p.x + 1.6 * T, y: g.p.y + 2.8 * T },
@@ -69,6 +86,6 @@ g.items = [
 ];
 
 document.fonts.ready.then(() => {
-  render(canvas.getContext('2d')!, mini, g, { w, h, dpr, z, focus });
+  render(canvas.getContext('2d')!, mini, g, { w, h, dpr, z, focus, darkness: 0.5 });
   document.body.dataset.ready = '1';
 });

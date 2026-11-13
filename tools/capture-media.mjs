@@ -76,7 +76,7 @@ try {
       await send('Page.navigate', { url: `${BASE}/?autopilot` });
       await waitFor('!!window.__autopilot');
       // Difficulty: Standard looks busiest on video.
-      await evalJS("document.querySelector('input[value=standard]').click()");
+      await evalJS("document.querySelector('#mode button:nth-child(2)').click()");
       await evalJS(`window.__autopilot.start(${WARP})`);
       const n = FPS * GAMEPLAY_SECONDS;
       for (let f = 0; f < n; f++) {

@@ -12,6 +12,11 @@ export interface Theme {
   ground: string;
   roadSpeck: string;
   lane: string;
+  sidewalk: string;
+  curb: string;
+  crosswalk: string;
+  /** Rain puddle fill. */
+  puddle: string;
   /** [fill, outline] */
   block: [string, string];
   park: [string, string];
@@ -38,6 +43,8 @@ export interface StageDef {
   /** Menu briefing paragraphs; **text** is shown highlighted. */
   brief: string[];
   seed: number;
+  /** Par time in seconds on Standard (beat it for a star). */
+  par: number;
   city: { parkChance: number; alleyChance: number };
   /** City block [i, j] of the goal compound (boss arena and final objective). */
   goal: { i: number; j: number };

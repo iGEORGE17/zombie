@@ -2,103 +2,138 @@ import { MH, MW, T } from '../config';
 import { clamp } from '../core/math';
 import { reducedMotion } from '../core/env';
 import type { Game } from '../game/types';
-import { drawEnemy, drawItem, drawPlayer } from './draw';
+import { drawCasing, drawCorpse, drawDecal, drawEnemy, drawItem, drawMuzzle, drawPlayer } from './draw';
+import { drawGlow, drawLighting } from './lighting';
 import { drawMinimap } from './minimap';
-import { drawDarkness, drawHurtFlash, drawZoneArrow } from './overlay';
+import { drawScreenFx, drawZoneArrow } from './overlay';
 
 export interface View {
   w: number; h: number; dpr: number; z: number;
-  /** Camera centre override (cover art); defaults to the player. */
+  /** Camera centre override (cover art, attract mode); defaults to the player plus aim lead. */
   focus?: { x: number; y: number };
+  /** Real seconds since the last frame, for camera smoothing. Omit to snap. */
+  dt?: number;
+  /** Menu backdrop: no player, no flashlight, slightly brighter night. */
+  attract?: boolean;
+  /** Override the night's darkness (0..1), e.g. for store art. */
+  darkness?: number;
 }
 
-/** Size the canvas to the window. Zoom keeps ~17 tiles across the short side. */
+/** Size the canvas to the window. Zoom keeps ~15 tiles across the short side. */
 export function measureView(canvas: HTMLCanvasElement): View {
   const dpr = Math.min(2, devicePixelRatio || 1);
   const w = innerWidth, h = innerHeight;
   canvas.width = w * dpr;
   canvas.height = h * dpr;
-  return { w, h, dpr, z: clamp(Math.min(w, h) / (17 * T), 0.62, 1.25) };
+  return { w, h, dpr, z: clamp(Math.min(w, h) / (15 * T), 0.66, 1.5) };
+}
+
+/** How far (world px) the camera leads toward where you aim. */
+const LEAD = 70;
+
+function updateCamera(g: Game, view: View, ww: number, wh: number) {
+  const cam = g.cam, p = g.p;
+  const f = view.focus ?? { x: p.x + Math.cos(p.ang) * LEAD, y: p.y + Math.sin(p.ang) * LEAD };
+  const tx = clamp(f.x - ww / 2, 0, MW * T - ww), ty = clamp(f.y - wh / 2, 0, MH * T - wh);
+  if (!cam.ready || view.dt === undefined || view.focus) {
+    cam.x = tx; cam.y = ty; cam.ready = !view.focus;
+  } else {
+    const k = 1 - Math.exp(-view.dt * 7);
+    cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
+  }
 }
 
 export function render(ctx: CanvasRenderingContext2D, mctx: CanvasRenderingContext2D, g: Game, view: View) {
   const { w: vw, h: vh, dpr, z: Z } = view, p = g.p, ww = vw / Z, wh = vh / Z;
   const cam = g.cam;
   cam.z = Z;
-  const focus = view.focus ?? p;
-  cam.x = Math.max(0, Math.min(MW * T - ww, focus.x - ww / 2));
-  cam.y = Math.max(0, Math.min(MH * T - wh, focus.y - wh / 2));
-  const sx = (Math.random() - 0.5) * g.shake, sy = (Math.random() - 0.5) * g.shake;
+  updateCamera(g, view, ww, wh);
+  const motion = !reducedMotion && !view.attract;
+  const sx = (motion ? (Math.random() - 0.5) * g.shake : 0) + (motion ? cam.kx : 0);
+  const sy = (motion ? (Math.random() - 0.5) * g.shake : 0) + (motion ? cam.ky : 0);
   const toScreen = () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const toWorld = () => ctx.setTransform(dpr * Z, 0, 0, dpr * Z, (-cam.x + sx) * dpr * Z, (-cam.y + sy) * dpr * Z);
+  const x0 = cam.x - 80, y0 = cam.y - 80, x1 = cam.x + ww + 80, y1 = cam.y + wh + 80;
+  const inView = (x: number, y: number) => x > x0 && x < x1 && y > y0 && y < y1;
 
   toScreen();
   ctx.fillStyle = '#0b0d12'; ctx.fillRect(0, 0, vw, vh);
 
-  // World pass
+  // Ground: baked city, splats, brass, bodies
   toWorld();
   if (g.level.layers) {
-    const x0 = Math.max(0, Math.floor(cam.x)), y0 = Math.max(0, Math.floor(cam.y));
-    const w = Math.min(MW * T - x0, Math.ceil(ww) + 2), h = Math.min(MH * T - y0, Math.ceil(wh) + 2);
-    ctx.drawImage(g.level.layers.ground, x0, y0, w, h, x0, y0, w, h);
+    const bx = Math.max(0, Math.floor(cam.x - 20)), by = Math.max(0, Math.floor(cam.y - 20));
+    const w = Math.min(MW * T - bx, Math.ceil(ww) + 42), h = Math.min(MH * T - by, Math.ceil(wh) + 42);
+    ctx.drawImage(g.level.layers.ground, bx, by, w, h, bx, by, w, h);
   }
-  for (const d of g.decals) { ctx.fillStyle = d.c; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 7); ctx.fill(); }
+  for (const d of g.decals) if (inView(d.x, d.y)) drawDecal(ctx, d);
+  for (const k of g.casings) if (inView(k.x, k.y)) drawCasing(ctx, k);
+  for (const c of g.corpses) if (inView(c.x, c.y)) drawCorpse(ctx, c);
   if (g.zone) {
     const z = g.zone, pulse = reducedMotion ? 0 : Math.sin(g.t * 2.5) * 4;
-    ctx.setLineDash([10, 10]); ctx.strokeStyle = 'rgba(255,181,71,.4)'; ctx.lineWidth = 2;
+    ctx.setLineDash([10, 10]); ctx.strokeStyle = 'rgba(255,181,71,.5)'; ctx.lineWidth = 2.5;
+    ctx.lineDashOffset = reducedMotion ? 0 : -g.t * 12;
     ctx.beginPath(); ctx.arc(z.x, z.y, z.r + pulse, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,181,71,.05)'; ctx.beginPath(); ctx.arc(z.x, z.y, z.r + pulse, 0, 7); ctx.fill();
   }
-  for (const it of g.items) drawItem(ctx, g, it, false);
-  for (const e of g.enemies) drawEnemy(ctx, e);
-  drawPlayer(ctx, p);
+  for (const it of g.items) if (inView(it.x, it.y) && it.type !== 'piece' && it.type !== 'goal') drawItem(ctx, g, it, false);
+  for (const e of g.enemies) if (inView(e.x, e.y)) drawEnemy(ctx, e, g.t);
+  if (!view.attract) drawPlayer(ctx, p);
 
-  // Darkness
-  toScreen();
-  const px = (p.x - cam.x) * Z, py = (p.y - cam.y) * Z;
-  drawDarkness(ctx, g, view, px, py);
-
-  // Things that glow through the dark
+  // Darkness with light holes, then coloured glow
+  drawLighting(ctx, g, view, { shakeX: sx, shakeY: sy, attract: !!view.attract, darkness: view.darkness });
   toWorld();
-  for (const it of g.items) if (it.type === 'piece' || it.type === 'goal') drawItem(ctx, g, it, true);
+  drawGlow(ctx, g, view);
+
+  // Things that shine through the dark
+  for (const it of g.items) if ((it.type === 'piece' || it.type === 'goal') && inView(it.x, it.y)) drawItem(ctx, g, it, true);
+  ctx.lineCap = 'round';
   for (const b of g.bullets) {
+    if (!inView(b.x, b.y)) continue;
     if (b.acid) {
-      ctx.fillStyle = 'rgba(166,216,74,.35)'; ctx.beginPath(); ctx.arc(b.x, b.y, 8, 0, 7); ctx.fill();
-      ctx.fillStyle = '#b6e05a'; ctx.beginPath(); ctx.arc(b.x, b.y, 4.5, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(166,216,74,.35)'; ctx.beginPath(); ctx.arc(b.x, b.y, 9, 0, 7); ctx.fill();
+      ctx.fillStyle = '#c3ec62'; ctx.beginPath(); ctx.arc(b.x, b.y, 4.5, 0, 7); ctx.fill();
       continue;
     }
-    // Player rounds get thicker as firepower (damage) rises.
-    ctx.strokeStyle = b.from === 'player' ? '#ffd27a' : '#ff6a4d';
-    ctx.lineWidth = b.from === 'player' ? 2.5 * Math.sqrt(b.dmg / 24) : 2.5;
-    ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.02, b.y - b.vy * 0.02); ctx.stroke();
+    const mine = b.from === 'player', wdt = mine ? 2.4 * Math.sqrt(b.dmg / 24) : 2.6;
+    const tx = b.x - b.vx * 0.028, ty = b.y - b.vy * 0.028;
+    ctx.strokeStyle = mine ? 'rgba(255,190,90,.22)' : 'rgba(255,90,60,.28)'; ctx.lineWidth = wdt * 2.2;
+    ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.strokeStyle = mine ? '#ffe6a8' : '#ff8a66'; ctx.lineWidth = wdt * 0.8;
+    ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(tx, ty); ctx.stroke();
   }
   for (const f of g.fx) {
+    if (!inView(f.x, f.y)) continue;
     ctx.globalAlpha = Math.max(0, f.life / f.max); ctx.fillStyle = f.c;
     ctx.beginPath(); ctx.arc(f.x, f.y, f.s, 0, 7); ctx.fill();
   }
   ctx.globalAlpha = 1;
+  if (p.flash > 0 && !view.attract) {
+    drawMuzzle(ctx, p.x + Math.cos(p.ang) * (24 + p.power * 2.5), p.y + Math.sin(p.ang) * (24 + p.power * 2.5), p.ang, 7 + p.power, p.flash / 0.06);
+  }
+  for (const e of g.enemies) {
+    if (e.flash > 0 && inView(e.x, e.y)) drawMuzzle(ctx, e.x + Math.cos(e.ang) * (e.r + 18), e.y + Math.sin(e.ang) * (e.r + 18), e.ang, 6, e.flash / 0.06);
+  }
   if (g.popups.length) {
-    ctx.font = '600 15px "IBM Plex Mono",monospace'; ctx.textAlign = 'center';
+    ctx.textAlign = 'center';
     for (const u of g.popups) {
-      ctx.globalAlpha = Math.min(1, (u.life / u.max) * 2);
-      ctx.fillStyle = '#0b0d12'; ctx.fillText(u.text, u.x + 1, u.y + 1);
+      const k = u.life / u.max, pop = u.big && !reducedMotion ? 1 + Math.max(0, k - 0.8) * 2.5 : 1;
+      ctx.font = u.big ? `${Math.round(22 * pop)}px "Saira Stencil One",Impact,sans-serif` : '600 13px "IBM Plex Mono",monospace';
+      ctx.globalAlpha = Math.min(1, k * 2.5);
+      ctx.fillStyle = 'rgba(5,6,9,.85)'; ctx.fillText(u.text, u.x + 1.5, u.y + 1.5);
       ctx.fillStyle = u.c; ctx.fillText(u.text, u.x, u.y);
     }
     ctx.globalAlpha = 1;
   }
-  if (p.target && !p.target.dead) drawReticle(ctx, p.target.x, p.target.y, p.target.r + 7, g.t);
-  const b = g.boss;
-  if (!b.dead && b.alert) {
-    // Health bar scaled to the boss (Kane: 60 px wide, 34 px up).
-    const bw = Math.max(60, b.r * 3.5), by = b.y - b.r - 17;
-    ctx.fillStyle = '#000a'; ctx.fillRect(b.x - bw / 2, by, bw, 6);
-    ctx.fillStyle = '#ffb547'; ctx.fillRect(b.x - bw / 2, by, (bw * b.hp) / b.max, 6);
-  }
+  if (p.target && !p.target.dead && !view.attract) drawReticle(ctx, p.target.x, p.target.y, p.target.r + 7, g.t);
 
   // Screen-space overlays
   toScreen();
-  drawHurtFlash(ctx, g, view);
-  drawZoneArrow(ctx, g, view, px, py);
-  drawMinimap(mctx, g);
+  if (!view.attract) {
+    drawScreenFx(ctx, g, view);
+    drawZoneArrow(ctx, g, view, (p.x - cam.x) * Z, (p.y - cam.y) * Z);
+    drawMinimap(mctx, g);
+  }
 }
 
 /** Amber corner brackets around the auto-aim target. */

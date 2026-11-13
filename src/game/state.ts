@@ -11,21 +11,28 @@ export interface RunOptions {
   diff?: Difficulty;
   /** Run-time randomness; pass a seeded RNG for reproducible runs. */
   rng?: RNG;
+  /** Cosmetic randomness (particles, casings); defaults to Math.random. */
+  fxRng?: RNG;
 }
 
 /** Set up a run of the level's stage: pieces, Ash Crew camps, boss, supplies, opening walkers. */
-export function newGame(level: Level, hooks: Hooks, { diff = DIFFICULTY.standard, rng = Math.random }: RunOptions = {}): Game {
+export function newGame(level: Level, hooks: Hooks, { diff = DIFFICULTY.standard, rng = Math.random, fxRng = Math.random }: RunOptions = {}): Game {
   const { world, stage } = level;
   const mk = (kind: EnemyKind, x: number, y: number) => mkEnemy(rng, diff, kind, x, y);
   const lair = compoundCentre(stage);
   const start = startPos(stage);
   const boss = mk(stage.boss.kind, lair.x, lair.y);
   const g: Game = {
-    stage, level, world, flow: new FlowField(), rng, hooks, diff, cam: { x: 0, y: 0, z: 1 },
+    stage, level, world, flow: new FlowField(), rng, fxRng, hooks, diff,
+    cam: { x: 0, y: 0, z: 1, kx: 0, ky: 0, ready: false },
     t: 0,
-    p: { x: start.x, y: start.y, r: PLAYER.radius, hp: PLAYER.hp, inf: 0, ammo: diff.startAmmo, cd: 0, ang: 0, hurt: 0, swing: 0, target: null, power: 0, scavKills: 0 },
-    enemies: [], bullets: [], items: [], fx: [], decals: [], popups: [], boss,
+    p: {
+      x: start.x, y: start.y, r: PLAYER.radius, hp: PLAYER.hp, inf: 0, ammo: diff.startAmmo,
+      cd: 0, ang: 0, hurt: 0, swing: 0, target: null, power: 0, scavKills: 0, step: 0, flash: 0,
+    },
+    enemies: [], bullets: [], items: [], fx: [], decals: [], popups: [], corpses: [], casings: [], flashes: [], events: [], boss,
     pieces: 0, piecePos: [], kills: 0, zone: null, goal: '',
+    score: 0, streak: 0, streakT: 0, bestStreak: 0,
     spawnT: SPAWN.initialDelay, flowT: 0, shake: 0, over: false,
   };
 

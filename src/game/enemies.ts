@@ -1,18 +1,20 @@
 import {
   ABOMINATION, type Difficulty, type EnemyKind, KANE, KIND, SCAV, SIGHT_RANGE, SPITTER, T, TAU, ZOMBIE, isBoss, isHuman,
 } from '../config';
-import { reducedMotion } from '../core/env';
 import { type RNG, range } from '../core/rng';
 import { acidShot, enemyShot, hurtPlayer } from './combat';
-import { burst } from './fx';
+import { burst, shake } from './fx';
 import type { Enemy, Game } from './types';
 
 export function mkEnemy(r: RNG, diff: Difficulty, kind: EnemyKind, x: number, y: number): Enemy {
   const k = KIND[kind];
+  const wob = range(r, 0, 6);
   return {
     kind, x, y, r: k.r, hp: k.hp, max: k.hp, sp: k.sp * diff.enemySpeed * range(r, 0.9, 1.1),
-    cd: range(r, 0, 1), hit: 0, ang: 0, alert: false, wob: range(r, 0, 6),
+    cd: range(r, 0, 1), hit: 0, ang: 0, alert: false, wob,
     charge: 0, chargeCd: 4, windup: 0, lockAng: 0, screamCd: 6, dead: false,
+    // Clothing tint comes from the wobble seed, so it costs no extra draw from the run RNG.
+    step: wob, tint: Math.floor(wob * 997) % 16, flash: 0,
   };
 }
 
@@ -47,6 +49,7 @@ function kane(g: Game, e: Enemy, { dx, dy, d, see, dt }: Ctx): Steer {
     e.charge = KANE.chargeTime;
     e.chargeCd = range(g.rng, ...KANE.chargeCd) * g.diff.enemyFireDelay;
     g.hooks.radio('Kane', 'You want the cure? Come take it.');
+    g.events.push({ type: 'charge', x: e.x, y: e.y });
   }
   const ang = see ? Math.atan2(dy, dx) : g.flow.dir(e.x, e.y);
   if (see && e.cd <= 0 && e.charge <= 0) {
@@ -70,7 +73,11 @@ function abomination(g: Game, e: Enemy, { dx, dy, d, see, dt }: Ctx): Steer {
   if (e.windup > 0) {
     e.windup -= dt;
     e.ang = Math.atan2(dy, dx);
-    if (e.windup <= 0) { e.charge = A.chargeTime; e.lockAng = e.ang; }
+    if (e.windup <= 0) {
+      e.charge = A.chargeTime; e.lockAng = e.ang;
+      g.events.push({ type: 'charge', x: e.x, y: e.y });
+      shake(g, 3, 6);
+    }
     return { ang: null, sp: 0 };
   }
   if (e.charge > 0) {
@@ -86,6 +93,7 @@ function abomination(g: Game, e: Enemy, { dx, dy, d, see, dt }: Ctx): Steer {
     e.windup = A.windup;
     e.chargeCd = range(g.rng, ...A.chargeCd) * g.diff.enemyFireDelay;
     e.ang = Math.atan2(dy, dx);
+    g.events.push({ type: 'windup', x: e.x, y: e.y });
     return { ang: null, sp: 0 }; // plant its feet: the wind-up is the player's cue to dodge
   }
   if (e.screamCd <= 0 && see) {
@@ -115,7 +123,8 @@ export function scream(g: Game, e: Enemy) {
     }
   }
   burst(g, e.x, e.y, '#9db46a', 16, 200);
-  if (!reducedMotion) g.shake = Math.min(8, g.shake + 5);
+  shake(g, 5);
+  g.events.push({ type: 'scream', x: e.x, y: e.y });
   g.popups.push({ x: e.x, y: e.y - e.r - 14, text: 'SCREAM', life: 1.2, max: 1.2, c: '#ff8a7d' });
   g.hooks.radio('Command', 'It screamed. The horde heard it. Incoming!');
   return spawned;
@@ -180,7 +189,11 @@ export function updateEnemies(g: Game, dt: number) {
 
     if (s.ang !== null) {
       e.ang = s.ang;
-      if (d > e.r + p.r) g.world.move(e, Math.cos(s.ang) * s.sp * dt, Math.sin(s.ang) * s.sp * dt);
+      if (d > e.r + p.r) {
+        const ox = e.x, oy = e.y;
+        g.world.move(e, Math.cos(s.ang) * s.sp * dt, Math.sin(s.ang) * s.sp * dt);
+        e.step += (Math.hypot(e.x - ox, e.y - oy) * 0.11 * 11) / e.r;
+      }
     }
   }
   separate(g);

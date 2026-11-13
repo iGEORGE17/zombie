@@ -11,62 +11,128 @@
   <script async id="cg-sdk" src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-heart" viewBox="0 0 24 24"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.2 0 3.6 1.2 5.3 3 1.7-1.8 3.1-3 5.3-3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></symbol>
+      <symbol id="i-bio" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2.2"/><path d="M12 9.8V3.5M14 13.2l5.5 3.2M10 13.2l-5.5 3.2"/><circle cx="12" cy="6" r="3.6"/><circle cx="17.3" cy="15" r="3.6"/><circle cx="6.7" cy="15" r="3.6"/></g></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></symbol>
+      <symbol id="i-page" viewBox="0 0 24 24"><path fill="currentColor" d="M6 2.5h8.5L19 7v14.5H6z"/><path fill="#0b0d12" opacity=".55" d="M8.5 10h8v1.4h-8zm0 3.2h8v1.4h-8zm0 3.2h6v1.4h-6z"/></symbol>
+      <symbol id="i-fuse" viewBox="0 0 24 24"><path fill="currentColor" d="M8 3h8v3h-1v12h1v3H8v-3h1V6H8z"/><path fill="#0b0d12" opacity=".55" d="M11 8h2v8h-2z"/></symbol>
+      <symbol id="i-sound" viewBox="0 0 24 24"><path fill="currentColor" d="M4 9h4l5-4.5v15L8 15H4z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12"/></symbol>
+      <symbol id="i-music" viewBox="0 0 24 24"><path fill="currentColor" d="M9 17.5V5.5l11-2.5v12.2a3 3 0 11-2-2.8V6.6l-7 1.6v9.3a3 3 0 11-2-2.8z"/></symbol>
+      <symbol id="i-off" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M4 4l16 16"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M6.5 4.5h4v15h-4zm7 0h4v15h-4z"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><path fill="currentColor" d="M7 10V7.5a5 5 0 0110 0V10h1.5v11h-13V10zm2.5 0h5V7.5a2.5 2.5 0 00-5 0z"/></symbol>
+    </defs>
+  </svg>
+
   <div id="game"><canvas id="cv"></canvas></div>
 
-  <div class="hud" id="stats">
-    <div class="bar">Health<div class="track"><div class="fill" id="hpF"></div></div></div>
-    <div class="bar">Infection<div class="track"><div class="fill" id="infF" style="width:0"></div></div></div>
-    <div class="row"><span>Ammo</span><b id="ammo">90</b></div>
-    <div class="row"><span id="piecesLabel">Journal</span><b id="pieces">0 / 3</b></div>
-    <div class="row"><span>Kills</span><b id="kills">0</b></div>
-    <div class="row"><span>Firepower</span><b id="power">Lv 0/4</b></div>
-    <div class="row"><span>Aim <kbd class="hk">T</kbd></span><b id="aim">AUTO</b></div>
+  <!-- In-run HUD -->
+  <div class="hud" id="vitals">
+    <div class="vital" id="hpV"><svg class="ico"><use href="#i-heart"/></svg><div class="track"><div class="fill" id="hpF"></div><span class="num" id="hpN">100</span></div></div>
+    <div class="vital" id="infV"><svg class="ico"><use href="#i-bio"/></svg><div class="track"><div class="fill" id="infF" style="width:0"></div><span class="num" id="infN">0%</span></div></div>
+  </div>
+  <div class="hud" id="topc">
+    <div class="score-row"><b id="score">0</b><span id="streak" hidden></span></div>
+    <div class="pieces" id="pieces"></div>
+    <div id="bossBar" hidden><span id="bossName">Kane</span><div class="track"><div class="fill" id="bossF"></div></div></div>
   </div>
   <div class="hud" id="mmWrap"><canvas id="mm" width="216" height="168"></canvas><div class="cap"><span id="mapName">Lazarus City</span><span id="clock">00:00</span></div></div>
+  <button id="pauseBtn" class="icon-btn" aria-label="Pause" title="Pause (P)"><svg><use href="#i-pause"/></svg></button>
+  <div class="hud" id="weapon">
+    <div class="ammo"><b id="ammo">90</b><span id="wname">Pistol</span></div>
+    <div class="pips" id="pips" aria-label="Firepower"></div>
+    <div class="aim" id="aimRow">Auto-aim <b id="aim">ON</b> <kbd>T</kbd></div>
+  </div>
   <div class="hud" id="radio"></div>
-  <div class="hud" id="obj"><small>Objective</small><span id="objT">Find page 1 of Dr. Okoro's journal</span><p class="hint" id="hintT"></p></div>
+  <div class="hud" id="obj"><span id="objT">Find page 1 of Dr. Okoro's journal</span><p class="hint" id="hintT"></p></div>
+  <div class="hud" id="tut" hidden></div>
 
   <div id="touch"><div id="stick"><div id="knob"></div></div><button id="fire" aria-label="Fire">FIRE</button></div>
 
+  <!-- Title screen -->
   <div class="screen" id="menu">
-    <div class="card">
-      <div class="col">
-      <div class="eyebrow" id="menuEye">Stage 1 · Dead City</div>
-      <h1>Antidote <span>Run</span></h1>
-      <div class="col" id="brief"></div>
+    <div class="menu-grid">
+      <div class="logo">
+        <div class="eyebrow">A zombie survival shooter</div>
+        <h1>Antidote <span>Run</span></h1>
+        <p class="tag">You've been bitten. Find the cure before you turn.</p>
       </div>
-      <div class="col">
-      <fieldset class="mode pick" id="stagePick"><legend>Stage</legend></fieldset>
-      <fieldset class="mode pick" id="mode"><legend>Difficulty</legend></fieldset>
-      <button class="btn" id="startBtn" disabled>Enter the city</button>
-      <div class="keys">
-        <div><kbd>WASD</kbd>Move (or arrows)</div>
-        <div><kbd>Space</kbd>Shoot (auto-aims)</div>
-        <div><kbd>Mouse</kbd>Hold to shoot; point to pick a target</div>
-        <div><kbd>T</kbd>Auto-aim on/off</div>
-        <div><kbd>P</kbd>Pause</div>
-        <div>Out of ammo? You swing a bat.</div>
-        <div>Touch: left stick, FIRE auto-aims</div>
-      </div>
+      <div class="menu-panel">
+        <div class="stages" id="stagePick" role="radiogroup" aria-label="Stage"></div>
+        <div class="seg" id="mode" role="radiogroup" aria-label="Difficulty"></div>
+        <button class="btn play" id="startBtn" disabled>Play</button>
+        <div class="menu-row">
+          <button class="link" id="howBtn">How to play</button>
+          <span class="spacer"></span>
+          <button class="icon-btn toggle" id="musicBtn" aria-label="Music" title="Music"><svg><use href="#i-music"/></svg><svg class="off"><use href="#i-off"/></svg></button>
+          <button class="icon-btn toggle" id="sfxBtn" aria-label="Sound effects" title="Sound effects"><svg><use href="#i-sound"/></svg><svg class="off"><use href="#i-off"/></svg></button>
+        </div>
       </div>
     </div>
   </div>
-  <div class="screen" id="end" hidden>
+
+  <div class="screen" id="how" hidden>
     <div class="card">
+      <div class="eyebrow" id="howEye">Stage 1 · Dead City</div>
+      <h2>How to play</h2>
+      <div id="brief"></div>
+      <div class="keys">
+        <div><kbd>WASD</kbd>Move (or arrows)</div>
+        <div><kbd>Space</kbd>Shoot, or hold the mouse</div>
+        <div><kbd>Mouse</kbd>Point at an enemy to target it</div>
+        <div><kbd>T</kbd>Auto-aim on / off</div>
+        <div><kbd>P</kbd>Pause</div>
+        <div><kbd>Touch</kbd>Left stick moves, FIRE shoots</div>
+      </div>
+      <ul class="tips">
+        <li><b class="c-serum">Green vials</b> push your infection back. Journal pages and fuses do too.</li>
+        <li><b class="c-blood">Red-headed Ash Crew</b> are armed. Every 2 you kill powers up your gun.</li>
+        <li><b class="c-amber">Out of ammo?</b> You swing a bat. Chain kills for a score multiplier.</li>
+      </ul>
+      <p class="credits">Music: “EmptyCity” by yd and “Bio-Hazard” by Centurion_of_war (CC0, OpenGameArt).</p>
+      <button class="btn" id="howBack">Back</button>
+    </div>
+  </div>
+
+  <div class="screen" id="end" hidden>
+    <div class="card end-card">
       <div class="eyebrow" id="endEye">Signal lost</div>
       <h1 id="endH">You turned</h1>
       <p class="brief" id="endP"></p>
-      <div class="stat"><div><span>Time</span><b id="sT">0:00</b></div><div><span>Kills</span><b id="sK">0</b></div><div><span id="sPL">Pages</span><b id="sP">0/3</b></div><div><span>Mode</span><b id="sM">Beginner</b></div><div><span>Stage</span><b id="sS">Dead City</b></div></div>
+      <div class="stars" id="stars"></div>
+      <div class="total"><span>Score</span><b id="total">0</b><em id="newBest" hidden>New best!</em></div>
+      <dl class="breakdown" id="breakdown"></dl>
+      <div class="stat"><div><span>Time</span><b id="sT">0:00</b></div><div><span>Kills</span><b id="sK">0</b></div><div><span>Best streak</span><b id="sStreak">0</b></div><div><span>Mode</span><b id="sM">Beginner</b></div></div>
       <div class="actions">
         <button class="btn" id="nextBtn" hidden>Next stage</button>
-        <button class="btn" id="againBtn">Run it again</button>
+        <button class="btn" id="againBtn">Retry</button>
+        <button class="btn ghost" id="endMenuBtn">Menu</button>
       </div>
     </div>
   </div>
-  <div id="stageCard" class="stage-card" hidden aria-hidden="true"><span id="stageNum">Stage 1</span><strong id="stageName">Dead City</strong></div>
+
+  <div id="stageCard" class="stage-card" hidden aria-hidden="true"><span id="stageNum">Stage 1</span><strong id="stageName">Dead City</strong><em id="stageGoal"></em></div>
+
   <div class="screen" id="pause" hidden>
-    <div class="card"><div class="eyebrow">Holding position</div><h1>Paused</h1><button class="btn" id="resumeBtn">Resume</button></div>
+    <div class="card pause-card">
+      <div class="eyebrow">Holding position</div>
+      <h1>Paused</h1>
+      <div class="pause-actions">
+        <button class="btn" id="resumeBtn">Resume</button>
+        <button class="btn ghost" id="restartBtn">Restart</button>
+        <button class="btn ghost" id="pauseMenuBtn">Main menu</button>
+      </div>
+      <div class="menu-row">
+        <span class="lbl">Audio</span>
+        <button class="icon-btn toggle" id="pMusicBtn" aria-label="Music" title="Music"><svg><use href="#i-music"/></svg><svg class="off"><use href="#i-off"/></svg></button>
+        <button class="icon-btn toggle" id="pSfxBtn" aria-label="Sound effects" title="Sound effects"><svg><use href="#i-sound"/></svg><svg class="off"><use href="#i-off"/></svg></button>
+      </div>
+    </div>
   </div>
+
+  <div id="fade" aria-hidden="true"></div>
 
   <script type="module" src="/src/main.ts"></script>
 </body>

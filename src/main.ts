@@ -2,8 +2,14 @@ import '@fontsource/saira-stencil-one/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-600.css';
 import './styles.css';
-import { DIFFICULTY } from './config';
+import { soundFrame } from './audio/director';
+import { engine } from './audio/engine';
+import { music } from './audio/music';
+import { play } from './audio/sfx';
+import { DIFFICULTY, MH, MW, T, isBoss } from './config';
 import { $ } from './core/dom';
+import { reducedMotion } from './core/env';
+import { runResult } from './game/score';
 import { newGame } from './game/state';
 import type { Game, Hooks } from './game/types';
 import { update } from './game/update';
@@ -14,17 +20,21 @@ import { attachTouch } from './input/touch';
 import { platform } from './platform/crazygames';
 import { measureView, render } from './render/renderer';
 import {
-  isUnlocked, loadAimMode, loadCleared, loadDifficulty, loadStage, markCleared, saveAimMode, saveDifficulty, saveStage,
+  getRecord, isUnlocked, loadAimMode, loadAudio, loadCleared, loadDifficulty, loadStage, markCleared,
+  saveAimMode, saveAudio, saveDifficulty, saveRun, saveStage, syncProgress,
 } from './save/prefs';
 import { type StageDef, nextStage, stageById } from './stages';
 import { Hud } from './ui/hud';
 import { Radio } from './ui/radio';
 import {
-  hideScreens, mountDifficultyPicker, mountStagePicker, setPaused, showEnd, showStageBrief, showStageCard,
+  fadeThrough, mountDifficultyPicker, mountStagePicker, setToggle, showEnd, showScreen, showStageBrief, showStageCard,
 } from './ui/screens';
 import { type Level, makeLevel } from './world/level';
 
 type State = 'menu' | 'play' | 'pause' | 'end';
+
+/** Drop focus from whatever button started or resumed play, so Space shoots instead of pressing it again. */
+const releaseFocus = () => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); };
 
 const canvas = $<HTMLCanvasElement>('cv');
 const ctx = canvas.getContext('2d')!;
@@ -42,6 +52,7 @@ let difficulty = loadDifficulty();
 let stage: StageDef = loadStage();
 let view = measureView(canvas);
 let game: Game;
+let audio = loadAudio();
 
 /** Each stage's city is generated and painted once, on first use. */
 const levels = new Map<StageDef, Level>();
@@ -52,18 +63,25 @@ const levelFor = (s: StageDef) => {
 };
 
 const hooks: Hooks = {
-  radio: (who, text, cls) => radio.push(who, text, cls),
+  // Pickups already show a floating "+24 AMMO" over the player; keep the radio for story and orders.
+  radio: (who, text, cls) => { if (who !== 'Pickup') radio.push(who, text, cls); },
   objective: (text) => hud.objective(text),
   end: (reason) => {
     state = 'end';
     input.reset();
     platform.gameplayStop();
+    const r = runResult(game, reason);
+    const prev = getRecord(game.stage.id, difficulty);
+    saveRun(game.stage.id, difficulty, { score: r.total, time: r.win ? game.t : null, stars: r.stars });
     if (reason === 'win') {
       platform.happytime();
       markCleared(game.stage.id);
-      refreshStagePicker();
-    }
-    showEnd(game, reason);
+      play('win');
+    } else play('lose');
+    refreshStagePicker();
+    music.play('menu');
+    // Let the last hit land before the card comes up.
+    setTimeout(() => { if (state === 'end') showEnd(game, reason, r, prev); }, reason === 'win' ? 500 : 900);
   },
 };
 
@@ -82,32 +100,56 @@ function selectStage(s: StageDef) {
 
 function refreshStagePicker() {
   const cleared = loadCleared();
-  mountStagePicker(stage.id, (s) => isUnlocked(s, cleared), (id) => selectStage(stageById(id)));
+  mountStagePicker(
+    stage.id, (s) => isUnlocked(s, cleared), (s) => getRecord(s.id, difficulty),
+    (s) => levelFor(s).layers?.mini ?? null, (id) => selectStage(stageById(id)),
+  );
 }
 
 function start() {
+  fadeThrough(() => {
+    game = freshGame();
+    state = 'play';
+    showScreen(null);
+    showStageCard(stage, game.goal);
+    hud.reset(game, input.touchMode);
+    hitStop = 0;
+    releaseFocus();
+    last = performance.now();
+    platform.gameplayStart();
+    music.play('run');
+    music.setMuffled(false);
+    play('start');
+  });
+}
+
+function toMenu() {
+  platform.gameplayStop();
+  state = 'menu';
   game = freshGame();
-  state = 'play';
-  hideScreens();
-  showStageCard(stage);
-  canvas.focus?.();
-  last = performance.now();
-  platform.gameplayStart();
+  input.reset();
+  music.setMuffled(false);
+  music.play('menu');
+  refreshStagePicker();
+  showScreen('menu');
 }
 
 /** `byBlur`: the platform already tracks focus, so focus-loss pauses are not reported to the SDK. */
 function pause(byBlur = false) {
   if (state !== 'play') return;
   state = 'pause';
-  setPaused(true);
+  showScreen('pause');
   input.reset();
+  music.setMuffled(true);
   if (!byBlur) platform.gameplayStop();
 }
 
 function resume() {
   if (state !== 'pause') return;
   state = 'play';
-  setPaused(false);
+  showScreen(null);
+  releaseFocus();
+  music.setMuffled(false);
   last = performance.now();
   platform.gameplayStart();
 }
@@ -115,7 +157,9 @@ function resume() {
 /** Between runs is a natural break: show a midgame ad (continues immediately when there is none). */
 async function afterBreak(then: () => void) {
   againBtn.disabled = nextBtn.disabled = true;
+  music.setMuffled(true);
   await platform.midgameAd();
+  music.setMuffled(false);
   againBtn.disabled = nextBtn.disabled = false;
   then();
 }
@@ -127,36 +171,99 @@ function goNext() {
   afterBreak(() => { selectStage(next); start(); });
 }
 
+function setAudio(a: Partial<typeof audio>) {
+  audio = { ...audio, ...a };
+  saveAudio(audio);
+  engine.setSfx(audio.sfx);
+  engine.setMusic(audio.music);
+  setToggle(['sfxBtn', 'pSfxBtn'], audio.sfx);
+  setToggle(['musicBtn', 'pMusicBtn'], audio.music);
+}
+
+/** Slow drift around the city behind the title screen. */
+function attractFocus(t: number) {
+  const s = reducedMotion ? 0 : t;
+  return { x: MW * T * (0.5 + 0.28 * Math.sin(s * 0.031)), y: MH * T * (0.5 + 0.26 * Math.sin(s * 0.047 + 1)) };
+}
+
 let last = performance.now();
 let lastHud = 0;
+let hitStop = 0;
+let menuT = 0;
 /** Dev autopilot recording steps frames by hand instead of on rAF. */
 let manualClock = false;
+
+/** Presentation for this frame's simulation events: sound, hit-stop. */
+function present(real: number) {
+  soundFrame(game, real);
+  for (const e of game.events) {
+    if (e.type === 'kill') hitStop = Math.max(hitStop, isBoss(e.kind) ? 0.4 : 0.035);
+  }
+  game.events.length = 0;
+  const b = game.boss;
+  music.setLevel(b.alert && !b.dead ? 1 : 0.72);
+}
+
+function step(real: number) {
+  hitStop = Math.max(0, hitStop - real);
+  const dt = hitStop > 0 && !reducedMotion ? real * 0.08 : real;
+  if (state === 'play') {
+    update(game, input, dt);
+    present(real);
+  } else if (state === 'menu') {
+    menuT += real;
+    game.t += real; // lights flicker and items bob behind the menu
+  }
+  view.dt = real;
+  view.attract = state === 'menu';
+  view.focus = state === 'menu' ? attractFocus(menuT) : undefined;
+  render(ctx, mctx, game, view);
+}
+
 function frame(now: number) {
   if (manualClock) return;
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const real = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (state === 'play') update(game, input, dt);
-  render(ctx, mctx, game, view);
+  step(real);
   if (now - lastHud > 100) {
-    hud.update(game, input);
+    if (state === 'play') hud.update(game, input);
     radio.tick(now);
     lastHud = now;
   }
   requestAnimationFrame(frame);
 }
 
+function markTouch(on: boolean) {
+  if (input.touchMode !== on) input.touchMode = on;
+  document.body.classList.toggle('touch', on);
+}
+
 function boot() {
   // SDK resolves in the background; the game never blocks on it (it can be slow or blocked).
   void platform.init();
+  platform.onReady(() => {
+    if (syncProgress()) {
+      difficulty = loadDifficulty();
+      if (state === 'menu') { stage = loadStage(); game = freshGame(); }
+      refreshStagePicker();
+    }
+  });
   showStageBrief(stage);
   refreshStagePicker();
-  game = freshGame(); // attract mode: a live, paused city behind the menu
+  game = freshGame(); // attract mode: a live city behind the menu
+  markTouch(matchMedia('(pointer:coarse)').matches);
+  addEventListener('pointerdown', (e) => markTouch(e.pointerType === 'touch'), { capture: true });
 
-  mountDifficultyPicker(difficulty, (id) => { difficulty = id; saveDifficulty(id); });
+  mountDifficultyPicker(difficulty, (id) => {
+    difficulty = id; saveDifficulty(id);
+    refreshStagePicker();
+    if (state === 'menu') game = freshGame();
+  });
   attachKeyboard(
     input,
     () => (state === 'play' ? pause() : resume()),
     () => {
+      if (state !== 'play') return;
       input.aimMode = input.aimMode === 'auto' ? 'manual' : 'auto';
       saveAimMode(input.aimMode);
       radio.push('Aim', input.aimMode === 'auto' ? 'Auto-aim on. Point at an enemy to pick it.' : 'Manual aim. Aim with the mouse.');
@@ -166,11 +273,29 @@ function boot() {
   attachTouch(input, canvas, $('knob'), $('fire'));
   addEventListener('blur', () => pause(true));
   addEventListener('resize', () => { view = measureView(canvas); });
+
+  // Every button clicks.
+  document.addEventListener('click', (e) => {
+    if (e.target instanceof Element && e.target.closest('button:not(#fire)')) play('click');
+  });
+
   startBtn.onclick = start;
   againBtn.onclick = retry;
   nextBtn.onclick = goNext;
+  $('endMenuBtn').onclick = toMenu;
   $('resumeBtn').onclick = resume;
+  $('restartBtn').onclick = () => { platform.gameplayStop(); start(); };
+  $('pauseMenuBtn').onclick = toMenu;
+  $('pauseBtn').onclick = () => pause();
+  $('howBtn').onclick = () => showScreen('how');
+  $('howBack').onclick = () => showScreen('menu');
+  for (const id of ['sfxBtn', 'pSfxBtn']) $(id).onclick = () => setAudio({ sfx: !audio.sfx });
+  for (const id of ['musicBtn', 'pMusicBtn']) $(id).onclick = () => setAudio({ music: !audio.music });
+  setAudio(audio);
+
   startBtn.disabled = false;
+  showScreen('menu');
+  music.play('menu');
   requestAnimationFrame(frame);
 }
 
@@ -178,7 +303,7 @@ boot();
 
 // Dev-only hooks for automated playtests and store-video capture; stripped from production builds.
 if (import.meta.env.DEV) {
-  Object.assign(window, { __debug: { get game() { return game; }, get state() { return state; } } });
+  Object.assign(window, { __debug: { get game() { return game; }, get state() { return state; }, engine, play } });
   if (new URLSearchParams(location.search).has('autopilot')) {
     import('./dev/autopilot').then(({ makeAutopilot }) => {
       const pilot = makeAutopilot();
@@ -188,14 +313,18 @@ if (import.meta.env.DEV) {
           /** Start a run already `warp` seconds in, so the horde is up to speed. */
           start(warp = 0) {
             manualClock = true;
-            start();
+            game = freshGame();
+            state = 'play';
+            showScreen(null);
+            showStageCard(stage, game.goal);
+            hud.reset(game, input.touchMode);
+            platform.gameplayStart();
             game.t = warp;
           },
           step(dt: number) {
             clock += dt * 1000;
             pilot(game, input, dt);
-            if (state === 'play') update(game, input, dt);
-            render(ctx, mctx, game, view);
+            step(dt);
             hud.update(game, input);
             radio.tick(performance.now());
             return clock;
