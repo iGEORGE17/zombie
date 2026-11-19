@@ -9,7 +9,7 @@ Developer portal: https://developer.crazygames.com/
 npm run package   # typecheck + build + zip → antidote-run-crazygames.zip
 ```
 
-Upload the zip (or the contents of `dist/`). `index.html` is at the root, every path is relative, and the bundle is about 4.8 MB in 12 files, almost all of it the three music tracks.
+Upload the zip (or the contents of `dist/`). `index.html` is at the root, every path is relative, and the bundle is about 5.1 MB in 16 files (a 4.9 MB zip), almost all of it the three music tracks.
 
 ## 2. Store media (already in `store/`)
 
@@ -56,7 +56,7 @@ Covers show only the title. They are rendered by the game itself (`tools/covers.
 
 | Requirement | Status |
 |---|---|
-| Size ≤ 50 MB initial / 250 MB total, ≤ 1500 files | ~4.8 MB, 12 files |
+| Size ≤ 50 MB initial / 250 MB total, ≤ 1500 files | ~5.1 MB, 16 files |
 | Relative paths only | `base: './'`; checked in `dist/index.html` |
 | No external requests besides the SDK | Fonts and music are bundled; only `sdk.crazygames.com` is requested |
 | SDK v3 loaded in `<head>`, `init()` before use | `index.html` (async, so a slow or blocked SDK host can't stall the page), `src/platform/crazygames.ts` waits for it |
