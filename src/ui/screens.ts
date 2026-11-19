@@ -2,6 +2,7 @@ import { DIFFICULTY, type DifficultyId } from '../config';
 import { reducedMotion } from '../core/env';
 import { $ } from '../core/dom';
 import { formatTime } from '../core/math';
+import { startConfetti, stopConfetti } from './confetti';
 import { CLEAN_INFECTION, type RunResult } from '../game/score';
 import type { EndReason, Game } from '../game/types';
 import type { StageRecord } from '../save/prefs';
@@ -52,6 +53,7 @@ const DEATHS: Record<Exclude<EndReason, 'win'>, { eye: string; title: string; te
 
 export type ScreenId = 'menu' | 'how' | 'end' | 'pause' | null;
 export function showScreen(id: ScreenId) {
+  if (id !== 'end') stopConfetti();
   menu.hidden = id !== 'menu';
   how.hidden = id !== 'how';
   end.hidden = id !== 'end';
@@ -101,12 +103,17 @@ export function showEnd(g: Game, reason: EndReason, r: RunResult, prev: StageRec
   $('sM').textContent = g.diff.label;
 
   const next = reason === 'win' ? nextStage(g.stage) : null;
+  // Beating the last stage finishes the campaign: banner and confetti
+  const finale = reason === 'win' && !next;
+  $('finale').hidden = !finale;
+  if (finale) $('finaleP').textContent = `You cleared all ${STAGES.length} stages on ${g.diff.label} and got the cure out. Lazarus City will live.`;
   const nextBtn = $<HTMLButtonElement>('nextBtn');
   nextBtn.hidden = !next;
   if (next) nextBtn.textContent = `Next: ${next.name}`;
   $('againBtn').textContent = reason === 'win' ? 'Play again' : 'Retry';
   $('againBtn').className = next ? 'btn ghost' : 'btn';
   showScreen('end');
+  if (finale) startConfetti($<HTMLCanvasElement>('confetti'));
   (next ? nextBtn : $('againBtn')).focus({ preventScroll: true });
 }
 
@@ -127,45 +134,88 @@ export function mountDifficultyPicker(selected: DifficultyId, onChange: (id: Dif
   }));
 }
 
+export interface StagePickerOpts {
+  selected: StageId;
+  unlocked: (s: StageDef) => boolean;
+  record: (s: StageDef) => StageRecord | null;
+  thumb: (s: StageDef) => HTMLCanvasElement | null;
+  /** An unlocked stage was brought into view (it becomes the one Play starts). */
+  onSelect: (id: StageId) => void;
+  /** Whether the stage in view can be played (locked stages can be browsed, not started). */
+  onPlayable: (playable: boolean, s: StageDef) => void;
+}
+
+let picker: StagePickerOpts | null = null;
+let viewIndex = 0;
+
 /**
- * Stage cards: minimap thumbnail, name, stars and best score on the current difficulty.
- * Locked stages show a padlock and why. Call again whenever records or locks change.
+ * Stage carousel: one big card (minimap thumbnail, name, stars, best on the current difficulty),
+ * arrows to browse, and a dot per stage. Locked stages can be viewed and say how to unlock them.
+ * Call again whenever records or locks change.
  */
-export function mountStagePicker(
-  selected: StageId, unlocked: (s: StageDef) => boolean, record: (s: StageDef) => StageRecord | null,
-  thumb: (s: StageDef) => HTMLCanvasElement | null, onChange: (id: StageId) => void,
-) {
-  const box = $('stagePick');
-  box.replaceChildren(...STAGES.map((s, i) => {
-    const open = unlocked(s), rec = record(s);
+export function mountStagePicker(o: StagePickerOpts) {
+  picker = o;
+  viewIndex = Math.max(0, STAGES.findIndex((s) => s.id === o.selected));
+  renderPicker();
+}
+
+/** Browse the carousel by `dir` (−1 / +1), e.g. from the arrow keys. */
+export function stepStage(dir: number) {
+  if (!picker) return;
+  viewIndex = (viewIndex + dir + STAGES.length) % STAGES.length;
+  const s = STAGES[viewIndex];
+  if (picker.unlocked(s)) picker.onSelect(s.id);
+  renderPicker();
+}
+
+function renderPicker() {
+  const o = picker;
+  if (!o) return;
+  const box = $('stagePick'), s = STAGES[viewIndex], i = viewIndex, open = o.unlocked(s), rec = o.record(s);
+
+  const card = document.createElement('div');
+  card.className = `stage${open ? '' : ' locked'}`;
+  const c = document.createElement('canvas');
+  c.width = 96; c.height = 74;
+  const src = o.thumb(s), cx = c.getContext('2d');
+  if (src && cx) {
+    cx.imageSmoothingEnabled = false; cx.drawImage(src, 0, 0, c.width, c.height);
+    if (!open) { cx.fillStyle = 'rgba(0,0,0,.6)'; cx.fillRect(0, 0, c.width, c.height); }
+  }
+  const info = document.createElement('div');
+  const stars = Array.from({ length: 3 }, (_, k) => star(rec && k < rec.stars ? 'on' : '')).join('');
+  info.innerHTML = `<div class="nm"><small>Stage ${s.number} of ${STAGES.length}</small>${s.name}</div>` + (open
+    ? `<div class="meta"><span class="mini-stars">${stars}</span>${rec ? `<span>Best ${fmt(rec.score)}</span>` : '<span>New</span>'}</div><div class="blurb">${s.blurb}</div>`
+    : `<div class="meta lockmsg"><svg viewBox="0 0 24 24"><use href="#i-lock"/></svg>Clear ${STAGES[i - 1].name} to unlock</div>`);
+  card.append(c, info);
+
+  const arrow = (dir: number, label: string, glyph: string) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'arrow'; b.setAttribute('aria-label', label); b.textContent = glyph;
+    b.onclick = () => stepStage(dir);
+    return b;
+  };
+  const row = document.createElement('div');
+  row.className = 'carousel';
+  row.append(arrow(-1, 'Previous stage', '‹'), card, arrow(1, 'Next stage', '›'));
+
+  const dots = document.createElement('div');
+  dots.className = 'dots';
+  STAGES.forEach((d, k) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'stage';
-    b.disabled = !open;
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', String(s.id === selected && open));
-    const c = document.createElement('canvas');
-    c.width = 54; c.height = 42;
-    const src = thumb(s), cx = c.getContext('2d');
-    if (src && cx) {
-      cx.imageSmoothingEnabled = false; cx.drawImage(src, 0, 0, c.width, c.height);
-      if (!open) { cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillRect(0, 0, c.width, c.height); }
-    }
-    const info = document.createElement('div');
-    const stars = Array.from({ length: 3 }, (_, k) => star(rec && k < rec.stars ? 'on' : '')).join('');
-    info.innerHTML = `<div class="nm"><small>Stage ${s.number}</small>${s.name}</div>` + (open
-      ? `<div class="meta"><span class="mini-stars">${stars}</span>${rec ? `<span>Best ${fmt(rec.score)}</span>` : '<span>New</span>'}</div>`
-      : `<div class="meta">Clear ${STAGES[i - 1].name}</div>`);
-    b.append(c, info);
-    if (!open) b.insertAdjacentHTML('beforeend', '<svg class="lockico" viewBox="0 0 24 24"><use href="#i-lock"/></svg>');
-    b.title = open ? s.blurb : `Clear ${STAGES[i - 1].name} to unlock.`;
-    b.onclick = () => {
-      if (!open) return;
-      box.querySelectorAll('.stage').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
-      onChange(s.id);
-    };
-    return b;
-  }));
+    b.className = `dot${k === i ? ' cur' : ''}${o.unlocked(d) ? '' : ' off'}${(o.record(d)?.stars ?? 0) > 0 ? ' done' : ''}`;
+    b.setAttribute('aria-label', `Stage ${d.number}: ${d.name}${o.unlocked(d) ? '' : ' (locked)'}`);
+    b.onclick = () => stepStage(k - viewIndex);
+    dots.append(b);
+  });
+  box.replaceChildren(row, dots);
+  o.onPlayable(open, s);
+}
+
+/** "★ 7 / 30" across every stage and difficulty. */
+export function showStarTotal(got: number, max: number) {
+  $('starTotal').innerHTML = `${star('on')}<span>${got} / ${max}</span>`;
 }
 
 /** Reflect an audio toggle on every button that controls it. */

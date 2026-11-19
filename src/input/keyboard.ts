@@ -9,6 +9,7 @@ const isFormControl = (t: EventTarget | null) =>
 /**
  * Uses physical key codes (KeyW…) so AZERTY players get ZQSD automatically.
  * Pause is P only: Escape is reserved by CrazyGames for leaving fullscreen.
+ * Shift or E dashes, and Q swaps between the pistol and a special weapon.
  */
 export function attachKeyboard(input: Input, onPause: () => void, onToggleAim: () => void) {
   addEventListener('keydown', (e) => {
@@ -17,6 +18,9 @@ export function attachKeyboard(input: Input, onPause: () => void, onToggleAim: (
     input.keys[e.code] = true;
     if (e.code === 'KeyP' && !e.repeat) onPause();
     if (e.code === 'KeyT' && !e.repeat) onToggleAim();
+    // E as well as Shift: five quick Shift presses can open Windows' Sticky Keys prompt.
+    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') && !e.repeat) input.dashQueued = true;
+    if (e.code === 'KeyQ' && !e.repeat) input.swapQueued = true;
   });
   addEventListener('keyup', (e) => { input.keys[e.code] = false; });
 

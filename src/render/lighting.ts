@@ -59,8 +59,10 @@ export function drawLighting(ctx: Ctx, g: Game, view: View, o: LightingOpts) {
   l.setTransform(1, 0, 0, 1, 0, 0);
   l.globalCompositeOperation = 'source-over';
   l.clearRect(0, 0, W, H);
-  const dr = 5 + inf * 8, dg = 8 + inf * 22, db = 16 - inf * 6;
-  l.fillStyle = `rgba(${dr | 0},${dg | 0},${db | 0},${o.darkness ?? (o.attract ? 0.42 : 0.74)})`;
+  const fog = g.stage.theme.fog ?? 0;
+  const dr = 5 + inf * 8 + fog * 6, dg = 8 + inf * 22 + fog * 4, db = 16 - inf * 6 + fog * 8;
+  const dark = o.darkness ?? Math.min(0.92, (o.attract ? 0.42 : 0.74) + fog * 0.12);
+  l.fillStyle = `rgba(${dr | 0},${dg | 0},${db | 0},${dark})`;
   l.fillRect(0, 0, W, H);
 
   l.globalCompositeOperation = 'destination-out';
@@ -69,14 +71,20 @@ export function drawLighting(ctx: Ctx, g: Game, view: View, o: LightingOpts) {
   const inView = (x: number, y: number) => x > x0 && x < x1 && y > y0 && y < y1;
 
   if (!o.attract) {
-    punch(l, p.x, p.y, 210, 0.92, 0.3);
-    cone(l, p.x, p.y, p.ang, 470);
+    punch(l, p.x, p.y, 210 * (1 - fog * 0.3), 0.92, 0.3);
+    cone(l, p.x, p.y, p.ang, 470 * (1 - fog * 0.35));
   }
   for (const L of g.level.layers?.lights ?? []) {
     if (!inView(L.x, L.y)) continue;
     punch(l, L.x, L.y, L.r, 0.82 * lightLevel(L, g.t), 0.1);
   }
   for (const f of g.flashes) if (inView(f.x, f.y)) punch(l, f.x, f.y, f.r, 0.95 * (f.life / f.max));
+  for (const h of g.hazards) {
+    if (!inView(h.x, h.y)) continue;
+    const k = Math.min(1, h.life / 0.6);
+    if (h.kind === 'fire') punch(l, h.x, h.y, h.r * 2.6, 0.85 * k * (0.9 + Math.sin(g.t * 13 + h.seed) * 0.1), 0.1);
+    else punch(l, h.x, h.y, h.r * 1.2, 0.35 * k, 0.2);
+  }
   for (const it of g.items) {
     if (!inView(it.x, it.y)) continue;
     if (it.type === 'piece' || it.type === 'goal') punch(l, it.x, it.y, 110, 0.75);
@@ -113,6 +121,11 @@ export function drawGlow(ctx: Ctx, g: Game, view: View) {
     if (L.kind === 'fire') drawFlames(ctx, L.x, L.y, g.t, L.seed);
   }
   for (const f of g.flashes) if (inView(f.x, f.y)) glow(f.x, f.y, f.r * 0.7, f.rgb, 0.35 * (f.life / f.max));
+  for (const h of g.hazards) {
+    if (!inView(h.x, h.y)) continue;
+    const k = Math.min(1, h.life / 0.6);
+    glow(h.x, h.y, h.r * 1.8, h.kind === 'fire' ? '255,120,40' : '150,220,60', (h.kind === 'fire' ? 0.22 : 0.08) * k);
+  }
   ctx.restore();
 }
 

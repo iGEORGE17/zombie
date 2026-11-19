@@ -21,11 +21,20 @@ function setup(stage = RADIO_TOWER, seed = 4) {
 }
 
 describe('campaign', () => {
-  it('has Dead City then Radio Tower, linked in order', () => {
-    expect(STAGES.map((s) => s.name)).toEqual(['Dead City', 'Radio Tower']);
+  it('has five stages, linked in order', () => {
+    expect(STAGES.map((s) => s.name)).toEqual(['Dead City', 'Radio Tower', 'Quarantine Ward', 'Harbor Docks', "Okoro's Lab"]);
+    expect(STAGES.map((s) => s.number)).toEqual([1, 2, 3, 4, 5]);
     expect(nextStage(DEAD_CITY)).toBe(RADIO_TOWER);
-    expect(nextStage(RADIO_TOWER)).toBeNull();
+    for (let i = 0; i < STAGES.length - 1; i++) expect(nextStage(STAGES[i])).toBe(STAGES[i + 1]);
+    expect(nextStage(STAGES[STAGES.length - 1])).toBeNull();
     expect(stageById('radio-tower')).toBe(RADIO_TOWER);
+  });
+
+  it('each stage unlocks only after the one before it', () => {
+    for (let i = 1; i < STAGES.length; i++) {
+      expect(isUnlocked(STAGES[i], new Set())).toBe(false);
+      expect(isUnlocked(STAGES[i], new Set([STAGES[i - 1].id]))).toBe(true);
+    }
   });
 
   it('Radio Tower is locked until Dead City is cleared', () => {
@@ -140,7 +149,10 @@ describe('spitters', () => {
   it('a spitter in range lobs acid at you', () => {
     const { g } = setup();
     g.items = [];
-    const sp = mkEnemy(g.rng, g.diff, 'spitter', g.p.x + 200, g.p.y);
+    // 200 px out in whichever direction has a clear line of sight (the map decides which)
+    const [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) =>
+      !g.world.hits(g.p.x + dx * 200, g.p.y + dy * 200, 10) && g.world.los(g.p.x, g.p.y, g.p.x + dx * 200, g.p.y + dy * 200))!;
+    const sp = mkEnemy(g.rng, g.diff, 'spitter', g.p.x + dx * 200, g.p.y + dy * 200);
     sp.cd = 0;
     g.enemies = [sp];
     g.spawnT = Infinity;
@@ -149,8 +161,8 @@ describe('spitters', () => {
   });
 
   it('join the horde on Radio Tower only', () => {
-    const count = (stage = RADIO_TOWER) => {
-      const { g } = setup(stage, 11);
+    const count = (stage = RADIO_TOWER, seed = 11) => {
+      const { g } = setup(stage, seed);
       g.p.hp = Infinity; g.p.inf = -1e9;
       g.items = [];
       const input = new Input();
@@ -161,7 +173,8 @@ describe('spitters', () => {
       }
       return spitters;
     };
-    expect(count(RADIO_TOWER)).toBeGreaterThan(0);
+    // Spitters are a per-spawn roll, so look across a few runs rather than trusting one seed's luck
+    expect(count(RADIO_TOWER, 11) + count(RADIO_TOWER, 12) + count(RADIO_TOWER, 13)).toBeGreaterThan(0);
     expect(count(DEAD_CITY)).toBe(0);
   }, 20000);
 });

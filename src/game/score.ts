@@ -3,7 +3,8 @@ import type { EndReason, Game } from './types';
 
 /** Points per kill, before the streak multiplier. */
 export const KILL_POINTS: Record<EnemyKind, number> = {
-  walker: 10, runner: 15, spitter: 20, brute: 40, scav: 50, kane: 1000, abomination: 1500,
+  walker: 10, runner: 15, spitter: 20, bloater: 30, brute: 40, scav: 50, torch: 60,
+  kane: 1000, abomination: 1500, patient0: 1200, vex: 1300, matriarch: 2500,
 };
 
 /** Kills less than `window` seconds apart chain a streak; each step adds `step` to the multiplier, up to `maxMult`. */

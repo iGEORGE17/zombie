@@ -3,6 +3,7 @@ import type { Input } from '../input/input';
 import { updateBullets } from './combat';
 import { updateEnemies } from './enemies';
 import { updateFx } from './fx';
+import { updateHazards } from './hazards';
 import { updateItems } from './items';
 import { updatePlayer } from './player';
 import { updateStreak } from './score';
@@ -25,6 +26,7 @@ export function update(g: Game, input: Input, dt: number) {
   updateSpawner(g, dt);
   updateEnemies(g, dt);
   updateBullets(g, dt);
+  updateHazards(g, dt);
   g.enemies = g.enemies.filter((e) => !e.dead);
   updateItems(g, dt);
   updateStreak(g, dt);

@@ -1,5 +1,5 @@
 import type { FlowField } from '../ai/flowfield';
-import type { Difficulty, EnemyKind } from '../config';
+import type { Difficulty, EnemyKind, WeaponId } from '../config';
 import type { RNG } from '../core/rng';
 import type { StageDef } from '../stages';
 import type { Level } from '../world/level';
@@ -18,6 +18,15 @@ export interface Player {
   /** Walk-cycle phase (advances with distance moved) and the muzzle-flash timer. */
   step: number;
   flash: number;
+  /** Was standing in a hazard last tick (for the hurt cue on entry). */
+  inHazard: boolean;
+  /** Dodge-dash: time left in the dash, cooldown, invulnerability left, and its heading. */
+  dashT: number; dashCd: number; iframes: number; dashAng: number;
+  /** Special weapon carried (null: pistol only), and whether it is the one in hand. */
+  special: { id: WeaponId; ammo: number } | null;
+  useSpecial: boolean;
+  /** Counts flamer shots, to drop a fire pool every few. */
+  flameN: number;
 }
 
 export interface Enemy {
@@ -28,8 +37,11 @@ export interface Enemy {
   alert: boolean;
   /** Boss charge: time left, cooldown, wind-up (Abomination telegraph) and locked heading. */
   charge: number; chargeCd: number; windup: number; lockAng: number;
-  /** Abomination scream cooldown. */
+  /** Abomination scream / Matriarch brood cooldown, and the acid-nova / molotov-volley cooldown. */
   screamCd: number;
+  novaCd: number;
+  /** Boss phase: Patient Zero splits done, Matriarch enraged (1). */
+  phase: number;
   dead: boolean;
   /** Walk-cycle phase, clothing tint index and muzzle-flash timer (presentation only). */
   step: number;
@@ -42,11 +54,28 @@ export interface Bullet {
   /** Spitter acid: drawn as a glob and adds infection on hit. */
   acid?: boolean;
   inf?: number;
+  /** Molotov: arcs from (sx, sy) to (tx, ty) over `T` seconds, ignoring walls, and bursts into fire. */
+  lob?: { sx: number; sy: number; tx: number; ty: number; T: number };
+  /** Player grenade: a lob that explodes for area damage instead of fire. */
+  grenade?: boolean;
+  /** Flamer flame: drawn as fire, passes through `pierce` more enemies, never hits the same one twice. */
+  flame?: boolean;
+  pierce?: number;
+  hits?: Enemy[];
+  /** Extra knockback on hit (shotgun). */
+  knock?: number;
 }
 
+/** A pool on the ground that hurts while you stand in it. Fire also burns zombies. */
+export interface Hazard { kind: 'acid' | 'fire'; x: number; y: number; r: number; life: number; max: number; seed: number; hurtsPlayer: boolean }
+
 /** `piece`: the stage's collectible (journal page, fuse…); `goal`: the final pickup in the compound. */
-export type ItemType = 'ammo' | 'med' | 'vial' | 'piece' | 'goal';
-export interface Item { type: ItemType; x: number; y: number; n?: number; gone?: boolean; warned?: boolean }
+export type ItemType = 'ammo' | 'med' | 'vial' | 'piece' | 'goal' | 'weapon';
+/** `w`: which weapon a `weapon` crate holds. */
+export interface Item { type: ItemType; x: number; y: number; n?: number; w?: WeaponId; gone?: boolean; warned?: boolean }
+
+/** A fading copy of the player left behind by a dash. */
+export interface Ghost { x: number; y: number; ang: number; life: number }
 
 export interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; c: string; s: number }
 /** Ground splat. `ang`/`stretch` elongate it along the hit direction. */
@@ -71,7 +100,10 @@ export type EndReason = 'win' | 'hp' | 'inf';
  * The simulation only appends; main.ts drains the queue every frame.
  */
 export type GameEvent =
-  | { type: 'shot'; x: number; y: number; power: number }
+  | { type: 'shot'; x: number; y: number; power: number; weapon: WeaponId | 'pistol' }
+  | { type: 'dash'; x: number; y: number }
+  | { type: 'boom'; x: number; y: number }
+  | { type: 'equip'; weapon: WeaponId | 'pistol' }
   | { type: 'enemyShot'; x: number; y: number; boss: boolean }
   | { type: 'acid'; x: number; y: number }
   | { type: 'hit'; x: number; y: number; kind: EnemyKind }
@@ -84,7 +116,12 @@ export type GameEvent =
   | { type: 'windup'; x: number; y: number }
   | { type: 'charge'; x: number; y: number }
   | { type: 'scream'; x: number; y: number }
-  | { type: 'locked' };
+  | { type: 'locked' }
+  | { type: 'burst'; x: number; y: number }
+  | { type: 'glass'; x: number; y: number }
+  | { type: 'nova'; x: number; y: number }
+  | { type: 'split'; x: number; y: number }
+  | { type: 'phase'; x: number; y: number };
 
 /** Outbound side effects. The simulation never touches the DOM directly. */
 export interface Hooks {
@@ -118,6 +155,10 @@ export interface Game {
   corpses: Corpse[];
   casings: Casing[];
   flashes: Flash[];
+  hazards: Hazard[];
+  ghosts: Ghost[];
+  /** Countdown to the next hazard damage tick. */
+  hazardT: number;
   events: GameEvent[];
   boss: Enemy;
 

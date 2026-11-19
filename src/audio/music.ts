@@ -1,15 +1,17 @@
 /**
- * Two looping CC0 tracks (credits in docs/crazygames.md):
+ * Three looping CC0 tracks (credits in docs/crazygames.md):
  *   menu: "EmptyCity: Background Music" by yd, https://opengameart.org/content/emptycity-background-music
  *   run:  "Bio-Hazard (Menu/Stage)" by Centurion_of_war, https://opengameart.org/content/bio-hazard-menustage
+ *   run2: "The Plague" by Indieteur, https://opengameart.org/content/the-plague (Stages 4–5)
  * Crossfades between them, muffles under the pause screen, swells in boss fights, ducks under stingers.
  */
 import menuUrl from '../assets/audio/menu-emptycity.mp3';
 import runUrl from '../assets/audio/run-biohazard.mp3';
+import run2Url from '../assets/audio/run2-plague.mp3';
 import { engine } from './engine';
 
-export type Track = 'menu' | 'run';
-const URLS: Record<Track, string> = { menu: menuUrl, run: runUrl };
+export type Track = 'menu' | 'run' | 'run2';
+const URLS: Record<Track, string> = { menu: menuUrl, run: runUrl, run2: run2Url };
 const FADE = 1.2;
 
 interface Playing { track: Track; src: AudioBufferSourceNode; gain: GainNode }
@@ -46,12 +48,14 @@ async function decode(ctx: AudioContext, url: string): Promise<AudioBuffer | und
 }
 
 function load(ctx: AudioContext) {
-  // Menu first so it can start while the run track is still downloading.
+  // Menu first so it can start while the run tracks are still downloading; then whichever is wanted.
   loading ??= (async () => {
-    buffers.menu = await decode(ctx, URLS.menu);
-    if (wanted) start(wanted);
-    buffers.run = await decode(ctx, URLS.run);
-    if (wanted) start(wanted);
+    const first = wanted && wanted !== 'menu' ? wanted : 'run';
+    const order: Track[] = ['menu', first, ...(['run', 'run2'] as Track[]).filter((t) => t !== first)];
+    for (const t of order) {
+      buffers[t] = await decode(ctx, URLS[t]);
+      if (wanted) start(wanted);
+    }
   })();
 }
 

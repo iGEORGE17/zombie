@@ -2,7 +2,10 @@ import { CELL, MH, MW, T, Tile } from '../config';
 import { type RNG, range } from '../core/rng';
 import type { City } from './city';
 
-export const isSolid = (t: number) => t === Tile.Building || t === Tile.Tree || t === Tile.Wall;
+/** Blocks movement (bodies, the flow field, spawns). */
+export const isSolid = (t: number) => t === Tile.Building || t === Tile.Tree || t === Tile.Wall || t === Tile.Water || t === Tile.Fence;
+/** Blocks bullets and line of sight: you can shoot across water and through chain-link. */
+export const blocksShot = (t: number) => t === Tile.Building || t === Tile.Tree || t === Tile.Wall;
 export const isRoad = (x: number, y: number) => x % CELL < 2 || y % CELL < 2;
 
 export interface Body { x: number; y: number; r: number }
@@ -23,6 +26,11 @@ export class World {
     return isSolid(this.tileAt(Math.floor(x / T), Math.floor(y / T)));
   }
 
+  /** Bullets and sight stop here. */
+  opaquePx(x: number, y: number) {
+    return blocksShot(this.tileAt(Math.floor(x / T), Math.floor(y / T)));
+  }
+
   /** Box test of a circle's four corners against solid tiles. */
   hits(x: number, y: number, r: number) {
     return this.solidPx(x - r, y - r) || this.solidPx(x + r, y - r) || this.solidPx(x - r, y + r) || this.solidPx(x + r, y + r);
@@ -39,7 +47,7 @@ export class World {
     const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 10);
     for (let i = 1; i < n; i++) {
       const t = i / n;
-      if (this.solidPx(ax + (bx - ax) * t, ay + (by - ay) * t)) return false;
+      if (this.opaquePx(ax + (bx - ax) * t, ay + (by - ay) * t)) return false;
     }
     return true;
   }

@@ -1,8 +1,9 @@
 import {
-  ABOMINATION, type Difficulty, type EnemyKind, KANE, KIND, SCAV, SIGHT_RANGE, SPITTER, T, TAU, ZOMBIE, isBoss, isHuman,
+  ABOMINATION, BLOATER, type Difficulty, type EnemyKind, KANE, KIND, MATRIARCH, PATIENT0, SCAV, SIGHT_RANGE, SPITTER, T, TAU,
+  TORCH, VEX, ZOMBIE, isBoss, isHuman,
 } from '../config';
 import { type RNG, range } from '../core/rng';
-import { acidShot, enemyShot, hurtPlayer } from './combat';
+import { acidShot, burstBloater, enemyShot, hurtPlayer, lobMolotov } from './combat';
 import { burst, shake } from './fx';
 import type { Enemy, Game } from './types';
 
@@ -12,7 +13,7 @@ export function mkEnemy(r: RNG, diff: Difficulty, kind: EnemyKind, x: number, y:
   return {
     kind, x, y, r: k.r, hp: k.hp, max: k.hp, sp: k.sp * diff.enemySpeed * range(r, 0.9, 1.1),
     cd: range(r, 0, 1), hit: 0, ang: 0, alert: false, wob,
-    charge: 0, chargeCd: 4, windup: 0, lockAng: 0, screamCd: 6, dead: false,
+    charge: 0, chargeCd: 4, windup: 0, lockAng: 0, screamCd: 6, novaCd: 4, phase: 0, dead: false,
     // Clothing tint comes from the wobble seed, so it costs no extra draw from the run RNG.
     step: wob, tint: Math.floor(wob * 997) % 16, flash: 0,
   };
@@ -23,20 +24,42 @@ type Steer = { ang: number | null; sp: number };
 /** Shared per-enemy frame context. */
 type Ctx = { dx: number; dy: number; d: number; see: boolean; dt: number };
 
-function scav(g: Game, e: Enemy, { dx, dy, d, see }: Ctx): Steer {
-  let ang: number | null, sp = e.sp;
-  if (!see || d > SCAV.holdMax) ang = see ? Math.atan2(dy, dx) : g.flow.dir(e.x, e.y);
-  else if (d < SCAV.holdMin) ang = Math.atan2(-dy, -dx);
-  else {
-    // Strafe around the player at mid range
-    ang = Math.atan2(dy, dx) + (Math.PI / 2) * (Math.sin(e.wob * 0.3) > 0 ? 1 : -1);
-    sp *= SCAV.strafeSpeed;
+const chase = (g: Game, e: Enemy, { dx, dy, see }: Ctx) => (see ? Math.atan2(dy, dx) : g.flow.dir(e.x, e.y));
+
+/** Ranged human footwork: close in, back off when crowded, strafe at mid range. */
+function holdRange(g: Game, e: Enemy, { dx, dy, d, see }: Ctx, holdMin: number, holdMax: number): Steer {
+  if (!see || d > holdMax) return { ang: see ? Math.atan2(dy, dx) : g.flow.dir(e.x, e.y), sp: e.sp };
+  if (d < holdMin) return { ang: Math.atan2(-dy, -dx), sp: e.sp };
+  return { ang: Math.atan2(dy, dx) + (Math.PI / 2) * (Math.sin(e.wob * 0.3) > 0 ? 1 : -1), sp: e.sp * SCAV.strafeSpeed };
+}
+
+/** Melee bite on a cooldown when touching the player. */
+function bite(g: Game, e: Enemy, d: number, cooldown: number) {
+  if (d < e.r + g.p.r + 6 && e.cd <= 0) {
+    const k = KIND[e.kind];
+    e.cd = cooldown;
+    hurtPlayer(g, k.dmg ?? 0, k.inf ?? 0);
   }
-  if (see && d < SCAV.fireRange && e.cd <= 0) {
+}
+
+function scav(g: Game, e: Enemy, c: Ctx): Steer {
+  const s = holdRange(g, e, c, SCAV.holdMin, SCAV.holdMax);
+  if (c.see && c.d < SCAV.fireRange && e.cd <= 0) {
     e.cd = range(g.rng, ...SCAV.fireCd) * g.diff.enemyFireDelay;
-    enemyShot(g, e, Math.atan2(dy, dx) + range(g.rng, -SCAV.spread, SCAV.spread), SCAV.damage);
+    enemyShot(g, e, Math.atan2(c.dy, c.dx) + range(g.rng, -SCAV.spread, SCAV.spread), SCAV.damage);
   }
-  return { ang, sp };
+  return s;
+}
+
+/** Torch: Ash Crew who keep their distance and lob molotovs near you. */
+function torch(g: Game, e: Enemy, c: Ctx): Steer {
+  const s = holdRange(g, e, c, TORCH.holdMin, TORCH.holdMax);
+  if (c.see && c.d < TORCH.range && e.cd <= 0) {
+    e.cd = range(g.rng, ...TORCH.cd) * g.diff.enemyFireDelay;
+    const a = range(g.rng, 0, TAU), off = range(g.rng, 0, TORCH.scatter);
+    lobMolotov(g, e, g.p.x + Math.cos(a) * off, g.p.y + Math.sin(a) * off);
+  }
+  return s;
 }
 
 /** Kane: charges at close range, fires 5-round volleys. */
@@ -61,15 +84,17 @@ function kane(g: Game, e: Enemy, { dx, dy, d, see, dt }: Ctx): Steer {
   return { ang, sp };
 }
 
-/**
- * The Abomination: lumbers after you, glows red during a wind-up, then charges in a straight line.
- * Bites up close, and screams every ~10 s to pull a pack of zombies in around it.
- */
-function abomination(g: Game, e: Enemy, { dx, dy, d, see, dt }: Ctx): Steer {
-  const A = ABOMINATION, p = g.p;
-  e.chargeCd -= dt;
-  e.screamCd -= dt;
+interface ChargeCfg {
+  windup: number; chargeTime: number; chargeSpeed: number; chargeCd: readonly [number, number];
+  chargeMin: number; chargeMax: number; chargeDamage: number; chargeInfection: number;
+}
 
+/**
+ * Telegraphed charge (Abomination, Matriarch): plant feet and glow during the wind-up, then rush in a
+ * straight line. Returns the steer while the charge owns this frame, or null to let the boss act normally.
+ */
+function windupCharge(g: Game, e: Enemy, { dx, dy, d, see, dt }: Ctx, A: ChargeCfg, cdScale = 1): Steer | null {
+  e.chargeCd -= dt;
   if (e.windup > 0) {
     e.windup -= dt;
     e.ang = Math.atan2(dy, dx);
@@ -82,51 +107,186 @@ function abomination(g: Game, e: Enemy, { dx, dy, d, see, dt }: Ctx): Steer {
   }
   if (e.charge > 0) {
     e.charge -= dt;
-    if (d < e.r + p.r + 4) {
+    if (d < e.r + g.p.r + 4) {
       hurtPlayer(g, A.chargeDamage, A.chargeInfection);
       e.charge = 0;
     }
     return { ang: e.lockAng, sp: e.sp * A.chargeSpeed };
   }
-
   if (e.chargeCd <= 0 && see && d > A.chargeMin && d < A.chargeMax) {
     e.windup = A.windup;
-    e.chargeCd = range(g.rng, ...A.chargeCd) * g.diff.enemyFireDelay;
+    e.chargeCd = range(g.rng, ...A.chargeCd) * g.diff.enemyFireDelay * cdScale;
     e.ang = Math.atan2(dy, dx);
     g.events.push({ type: 'windup', x: e.x, y: e.y });
     return { ang: null, sp: 0 }; // plant its feet: the wind-up is the player's cue to dodge
   }
-  if (e.screamCd <= 0 && see) {
+  return null;
+}
+
+/**
+ * The Abomination: lumbers after you, glows red during a wind-up, then charges in a straight line.
+ * Bites up close, and screams every ~10 s to pull a pack of zombies in around it.
+ */
+function abomination(g: Game, e: Enemy, c: Ctx): Steer {
+  const A = ABOMINATION;
+  e.screamCd -= c.dt;
+  const charging = windupCharge(g, e, c, A);
+  if (charging) return charging;
+  if (e.screamCd <= 0 && c.see) {
     e.screamCd = range(g.rng, ...A.screamCd) * g.diff.enemyFireDelay;
     scream(g, e);
   }
-  if (d < e.r + p.r + 6 && e.cd <= 0) {
-    const k = KIND.abomination;
-    e.cd = A.biteCd;
-    hurtPlayer(g, k.dmg ?? 0, k.inf ?? 0);
-  }
-  return { ang: see ? Math.atan2(dy, dx) : g.flow.dir(e.x, e.y), sp: e.sp };
+  bite(g, e, c.d, A.biteCd);
+  return { ang: chase(g, e, c), sp: e.sp };
 }
 
-/** Summon a pack of walkers and runners on reachable tiles around the Abomination. */
-export function scream(g: Game, e: Enemy) {
+/** Spawn `n` enemies on reachable tiles 2.5–5 tiles around `e`. `pick` chooses each one's kind. */
+function summon(g: Game, e: Enemy, n: number, pick: () => EnemyKind) {
   let spawned = 0;
-  for (let k = 0; k < ABOMINATION.screamAdds; k++) {
+  for (let k = 0; k < n; k++) {
     for (let tries = 0; tries < 8; tries++) {
       const a = range(g.rng, 0, TAU), d = range(g.rng, 2.5, 5) * T;
       const q = g.world.snap(e.x + Math.cos(a) * d, e.y + Math.sin(a) * d);
       if (q && g.flow.at(q.x, q.y) > 0) {
-        g.enemies.push(mkEnemy(g.rng, g.diff, g.rng() < 0.4 ? 'runner' : 'walker', q.x, q.y));
+        g.enemies.push(mkEnemy(g.rng, g.diff, pick(), q.x, q.y));
         spawned++;
         break;
       }
     }
   }
+  return spawned;
+}
+
+/** Summon a pack of walkers and runners on reachable tiles around the Abomination. */
+export function scream(g: Game, e: Enemy) {
+  const spawned = summon(g, e, ABOMINATION.screamAdds, () => (g.rng() < 0.4 ? 'runner' : 'walker'));
   burst(g, e.x, e.y, '#9db46a', 16, 200);
   shake(g, 5);
   g.events.push({ type: 'scream', x: e.x, y: e.y });
   g.popups.push({ x: e.x, y: e.y - e.r - 14, text: 'SCREAM', life: 1.2, max: 1.2, c: '#ff8a7d' });
   g.hooks.radio('Command', 'It screamed. The horde heard it. Incoming!');
+  return spawned;
+}
+
+/** A ring of acid globs in every direction. */
+export function acidNova(g: Game, e: Enemy, shots: number) {
+  const a0 = range(g.rng, 0, TAU);
+  for (let k = 0; k < shots; k++) acidShot(g, e, a0 + (k * TAU) / shots, true);
+  burst(g, e.x, e.y, '#b6d84a', 18, 160);
+  g.events.push({ type: 'nova', x: e.x, y: e.y });
+}
+
+/** Patient Zero: chases and bites, winds up acid novas, and splits off a pack at each health threshold. */
+function patient0(g: Game, e: Enemy, c: Ctx): Steer {
+  const P = PATIENT0;
+  while (e.phase < P.splitAt.length && e.hp <= e.max * P.splitAt[e.phase]) {
+    e.phase++;
+    split(g, e);
+  }
+  e.novaCd -= c.dt;
+  if (e.windup > 0) {
+    e.windup -= c.dt;
+    e.ang = Math.atan2(c.dy, c.dx);
+    if (e.windup <= 0) acidNova(g, e, P.novaShots);
+    return { ang: null, sp: 0 };
+  }
+  if (e.novaCd <= 0 && c.see && c.d < P.novaRange) {
+    e.windup = P.windup;
+    e.novaCd = range(g.rng, ...P.novaCd) * g.diff.enemyFireDelay;
+    g.events.push({ type: 'windup', x: e.x, y: e.y });
+    return { ang: null, sp: 0 };
+  }
+  bite(g, e, c.d, P.biteCd);
+  return { ang: chase(g, e, c), sp: e.sp };
+}
+
+/** Patient Zero sheds runners and a bloater. */
+export function split(g: Game, e: Enemy) {
+  let n = 0;
+  const spawned = summon(g, e, PATIENT0.splitRunners + 1, () => (n++ === 0 ? 'bloater' : 'runner'));
+  burst(g, e.x, e.y, '#c9e07a', 26, 240, 1.3);
+  shake(g, 6);
+  g.events.push({ type: 'split', x: e.x, y: e.y });
+  g.popups.push({ x: e.x, y: e.y - e.r - 14, text: 'SPLIT', life: 1.2, max: 1.2, c: '#c9e07a', big: true });
+  g.hooks.radio('Command', "It's splitting! Watch the runners.");
+  return spawned;
+}
+
+/** Vex: holds range with shotgun spreads, lobs molotov volleys, and dashes at you once below half health. */
+function vex(g: Game, e: Enemy, c: Ctx): Steer {
+  const V = VEX, p = g.p, fd = g.diff.enemyFireDelay;
+  e.chargeCd -= c.dt;
+  e.novaCd -= c.dt;
+  if (e.charge > 0) {
+    e.charge -= c.dt;
+    if (c.d < e.r + p.r + 4) { hurtPlayer(g, V.dashDamage, 0); e.charge = 0; }
+    return { ang: e.lockAng, sp: e.sp * V.dashSpeed };
+  }
+  if (e.hp < e.max * 0.5 && e.chargeCd <= 0 && c.see && c.d < V.dashRange) {
+    e.charge = V.dashTime;
+    e.lockAng = Math.atan2(c.dy, c.dx);
+    e.chargeCd = range(g.rng, ...V.dashCd) * fd;
+    g.events.push({ type: 'charge', x: e.x, y: e.y });
+    if (e.phase === 0) { e.phase = 1; g.hooks.radio('Vex', "You're tougher than Kane said. Doesn't matter."); }
+    return { ang: e.lockAng, sp: e.sp * V.dashSpeed };
+  }
+  const s = holdRange(g, e, c, V.holdMin, V.holdMax);
+  if (c.see && c.d < V.fireRange && e.cd <= 0) {
+    e.cd = range(g.rng, ...V.fireCd) * fd;
+    const b = Math.atan2(c.dy, c.dx), half = (V.pellets - 1) / 2;
+    for (let k = -half; k <= half; k++) enemyShot(g, e, b + k * V.spread, V.damage);
+  }
+  if (c.see && c.d < V.lobRange && e.novaCd <= 0) {
+    e.novaCd = range(g.rng, ...V.volleyCd) * fd;
+    for (let k = 0; k < V.volley; k++) {
+      const a = (k * TAU) / V.volley + range(g.rng, 0, 1), off = k === 0 ? 0 : V.volleySpread;
+      lobMolotov(g, e, p.x + Math.cos(a) * off, p.y + Math.sin(a) * off);
+    }
+  }
+  return s;
+}
+
+/**
+ * The Matriarch: telegraphed charges and broods of zombies. Below half health she enrages:
+ * faster, shorter cooldowns, and acid novas between charges.
+ */
+function matriarch(g: Game, e: Enemy, c: Ctx): Steer {
+  const M = MATRIARCH;
+  if (e.phase === 0 && e.hp <= e.max * M.phase2) {
+    e.phase = 1;
+    e.sp *= M.enrage;
+    e.novaCd = 1.5;
+    burst(g, e.x, e.y, '#ff6a4d', 34, 280, 1.6);
+    shake(g, 9, 12);
+    g.events.push({ type: 'phase', x: e.x, y: e.y });
+    g.popups.push({ x: e.x, y: e.y - e.r - 16, text: 'ENRAGED', life: 1.6, max: 1.6, c: '#ff6a4d', big: true });
+    g.hooks.radio('Command', "Okoro... it's her. What's left of her. Don't stop shooting!");
+  }
+  const scale = e.phase ? M.phase2Cd : 1;
+  e.screamCd -= c.dt;
+  e.novaCd -= c.dt;
+  const charging = windupCharge(g, e, c, M, scale);
+  if (charging) return charging;
+  if (e.screamCd <= 0 && c.see) {
+    e.screamCd = range(g.rng, ...M.broodCd) * g.diff.enemyFireDelay * scale;
+    brood(g, e);
+  }
+  if (e.phase && e.novaCd <= 0 && c.see) {
+    e.novaCd = range(g.rng, ...M.novaCd) * g.diff.enemyFireDelay;
+    acidNova(g, e, M.novaShots);
+  }
+  bite(g, e, c.d, M.biteCd);
+  return { ang: chase(g, e, c), sp: e.sp };
+}
+
+/** The Matriarch births a brood: bloaters and walkers (more runners once enraged). */
+export function brood(g: Game, e: Enemy) {
+  let n = 0;
+  const spawned = summon(g, e, MATRIARCH.brood, () => (n++ < 2 ? 'bloater' : e.phase ? 'runner' : 'walker'));
+  burst(g, e.x, e.y, '#9db46a', 18, 200);
+  shake(g, 5);
+  g.events.push({ type: 'scream', x: e.x, y: e.y });
+  g.popups.push({ x: e.x, y: e.y - e.r - 14, text: 'BROOD', life: 1.2, max: 1.2, c: '#ff8a7d' });
   return spawned;
 }
 
@@ -148,6 +308,17 @@ function spitter(g: Game, e: Enemy, { dx, dy, d, see }: Ctx): Steer {
   return { ang, sp: e.sp };
 }
 
+/** Bloater: shambles at you and bursts on contact (no points for that one). */
+function bloater(g: Game, e: Enemy, c: Ctx): Steer {
+  if (c.d < e.r + g.p.r + 4) {
+    e.dead = true;
+    hurtPlayer(g, BLOATER.contactDamage, 0);
+    burstBloater(g, e);
+    return { ang: null, sp: 0 };
+  }
+  return zombie(g, e, c);
+}
+
 function zombie(g: Game, e: Enemy, { dx, dy, d, see }: Ctx): Steer {
   let ang = d < T * 1.6 || (d < ZOMBIE.chaseRange && see) ? Math.atan2(dy, dx) : g.flow.dir(e.x, e.y);
   if (ang !== null) ang += Math.sin(e.wob) * 0.25;
@@ -160,7 +331,12 @@ function zombie(g: Game, e: Enemy, { dx, dy, d, see }: Ctx): Steer {
 }
 
 const ALERT_RANGE: Partial<Record<EnemyKind, number>> = {
-  scav: SCAV.alertRange, kane: KANE.alertRange, abomination: ABOMINATION.alertRange,
+  scav: SCAV.alertRange, torch: SCAV.alertRange, kane: KANE.alertRange, abomination: ABOMINATION.alertRange,
+  patient0: PATIENT0.alertRange, vex: VEX.alertRange, matriarch: MATRIARCH.alertRange,
+};
+
+const AI: Partial<Record<EnemyKind, (g: Game, e: Enemy, c: Ctx) => Steer>> = {
+  scav, torch, kane, abomination, patient0, vex, matriarch, spitter, bloater,
 };
 
 export function updateEnemies(g: Game, dt: number) {
@@ -179,13 +355,8 @@ export function updateEnemies(g: Game, dt: number) {
       if (!e.alert && ((d < (ALERT_RANGE[e.kind] ?? 0) && see) || e.hp < e.max)) e.alert = true;
       if (!e.alert) continue;
     }
-    const c: Ctx = { dx, dy, d, see, dt };
-    const s =
-      e.kind === 'scav' ? scav(g, e, c)
-      : e.kind === 'kane' ? kane(g, e, c)
-      : e.kind === 'abomination' ? abomination(g, e, c)
-      : e.kind === 'spitter' ? spitter(g, e, c)
-      : zombie(g, e, c);
+    const s = (AI[e.kind] ?? zombie)(g, e, { dx, dy, d, see, dt });
+    if (e.dead) continue;
 
     if (s.ang !== null) {
       e.ang = s.ang;

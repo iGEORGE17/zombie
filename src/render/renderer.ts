@@ -1,11 +1,13 @@
-import { MH, MW, T } from '../config';
+import { MH, MW, T, WEAPONS } from '../config';
 import { clamp } from '../core/math';
 import { reducedMotion } from '../core/env';
 import type { Game } from '../game/types';
-import { drawCasing, drawCorpse, drawDecal, drawEnemy, drawItem, drawMuzzle, drawPlayer } from './draw';
+import { drawCasing, drawCorpse, drawDecal, drawEnemy, drawGhost, drawItem, drawMuzzle, drawPlayer, gunLength } from './draw';
+import { drawHazardGlow, drawHazardGround, drawLob } from './hazards';
 import { drawGlow, drawLighting } from './lighting';
 import { drawMinimap } from './minimap';
 import { drawScreenFx, drawZoneArrow } from './overlay';
+import { drawFog, drawRain } from './weather';
 
 export interface View {
   w: number; h: number; dpr: number; z: number;
@@ -67,6 +69,7 @@ export function render(ctx: CanvasRenderingContext2D, mctx: CanvasRenderingConte
     ctx.drawImage(g.level.layers.ground, bx, by, w, h, bx, by, w, h);
   }
   for (const d of g.decals) if (inView(d.x, d.y)) drawDecal(ctx, d);
+  for (const h of g.hazards) if (inView(h.x, h.y)) drawHazardGround(ctx, h, g.t);
   for (const k of g.casings) if (inView(k.x, k.y)) drawCasing(ctx, k);
   for (const c of g.corpses) if (inView(c.x, c.y)) drawCorpse(ctx, c);
   if (g.zone) {
@@ -78,17 +81,30 @@ export function render(ctx: CanvasRenderingContext2D, mctx: CanvasRenderingConte
   }
   for (const it of g.items) if (inView(it.x, it.y) && it.type !== 'piece' && it.type !== 'goal') drawItem(ctx, g, it, false);
   for (const e of g.enemies) if (inView(e.x, e.y)) drawEnemy(ctx, e, g.t);
+  for (const gh of g.ghosts) drawGhost(ctx, gh, p.r);
   if (!view.attract) drawPlayer(ctx, p);
 
   // Darkness with light holes, then coloured glow
   drawLighting(ctx, g, view, { shakeX: sx, shakeY: sy, attract: !!view.attract, darkness: view.darkness });
   toWorld();
+  const fog = g.stage.theme.fog ?? 0;
+  if (fog > 0) drawFog(ctx, g, view, fog);
   drawGlow(ctx, g, view);
+  for (const h of g.hazards) if (inView(h.x, h.y)) drawHazardGlow(ctx, h, g.t);
 
   // Things that shine through the dark
   for (const it of g.items) if ((it.type === 'piece' || it.type === 'goal') && inView(it.x, it.y)) drawItem(ctx, g, it, true);
   ctx.lineCap = 'round';
   for (const b of g.bullets) {
+    if (b.lob) { drawLob(ctx, b, g.t); continue; }
+    if (b.flame) {
+      const k = 1 - b.life / WEAPONS.flamer.life;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(255,${Math.round(190 - k * 110)},60,${0.5 * (1 - k * 0.6)})`;
+      ctx.beginPath(); ctx.arc(b.x, b.y, 5 + k * 9, 0, 7); ctx.fill();
+      ctx.restore();
+      continue;
+    }
     if (!inView(b.x, b.y)) continue;
     if (b.acid) {
       ctx.fillStyle = 'rgba(166,216,74,.35)'; ctx.beginPath(); ctx.arc(b.x, b.y, 9, 0, 7); ctx.fill();
@@ -109,7 +125,8 @@ export function render(ctx: CanvasRenderingContext2D, mctx: CanvasRenderingConte
   }
   ctx.globalAlpha = 1;
   if (p.flash > 0 && !view.attract) {
-    drawMuzzle(ctx, p.x + Math.cos(p.ang) * (24 + p.power * 2.5), p.y + Math.sin(p.ang) * (24 + p.power * 2.5), p.ang, 7 + p.power, p.flash / 0.06);
+    const w = p.special && p.useSpecial ? p.special.id : 'pistol', tip = gunLength(w, p.power) + 9;
+    drawMuzzle(ctx, p.x + Math.cos(p.ang) * tip, p.y + Math.sin(p.ang) * tip, p.ang, (w === 'shotgun' ? 12 : 7) + p.power, p.flash / 0.06);
   }
   for (const e of g.enemies) {
     if (e.flash > 0 && inView(e.x, e.y)) drawMuzzle(ctx, e.x + Math.cos(e.ang) * (e.r + 18), e.y + Math.sin(e.ang) * (e.r + 18), e.ang, 6, e.flash / 0.06);
@@ -129,6 +146,7 @@ export function render(ctx: CanvasRenderingContext2D, mctx: CanvasRenderingConte
 
   // Screen-space overlays
   toScreen();
+  if (g.stage.theme.rain) drawRain(ctx, g, view);
   if (!view.attract) {
     drawScreenFx(ctx, g, view);
     drawZoneArrow(ctx, g, view, (p.x - cam.x) * Z, (p.y - cam.y) * Z);

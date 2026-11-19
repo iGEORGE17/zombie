@@ -1,9 +1,10 @@
-import { BAT, FIREPOWER, GUN, PLAYER } from '../config';
+import { BAT, DASH, FIREPOWER, FLAMER, GRENADE, GUN, PLAYER, SHORT_RANGE, SPECIAL_POWER_MULT, WEAPONS, type WeaponId } from '../config';
 import { angleDiff } from '../core/math';
 import { range } from '../core/rng';
 import type { Input } from '../input/input';
 import { damageEnemy } from './combat';
-import { ejectCasing, flash, shake } from './fx';
+import { burst, ejectCasing, flash, shake } from './fx';
+import { addHazard } from './hazards';
 import type { Enemy, Game } from './types';
 
 /** How close (world px) the cursor must be to an enemy to hand-pick it over the auto target. */
@@ -31,12 +32,50 @@ export function pickTarget(g: Game, input: Input): Enemy | null {
   return picked ?? nearest;
 }
 
+/** The weapon in hand: the special if one is carried and selected, otherwise the pistol. */
+export const weaponInHand = (g: Game): WeaponId | 'pistol' =>
+  g.p.special && g.p.useSpecial ? g.p.special.id : 'pistol';
+
+/** Pick up a special weapon: same one tops up its ammo, a different one replaces it. Either way it's equipped. */
+export function equipWeapon(g: Game, id: WeaponId) {
+  const p = g.p;
+  if (p.special?.id === id) p.special.ammo += WEAPONS[id].ammo;
+  else p.special = { id, ammo: WEAPONS[id].ammo };
+  p.useSpecial = true;
+  g.events.push({ type: 'equip', weapon: id });
+}
+
 export function updatePlayer(g: Game, input: Input, dt: number) {
   const p = g.p;
   const mv = input.move();
   const ox = p.x, oy = p.y;
-  g.world.move(p, mv.x * PLAYER.speed * dt, mv.y * PLAYER.speed * dt);
+
+  // Dodge-dash: a burst along the stick/keys (or the aim when standing still), briefly untouchable.
+  p.dashCd = Math.max(0, p.dashCd - dt);
+  p.iframes = Math.max(0, p.iframes - dt);
+  if (input.dashQueued) {
+    input.dashQueued = false;
+    if (p.dashCd <= 0 && p.dashT <= 0) {
+      p.dashAng = mv.len > 0.2 ? Math.atan2(mv.y, mv.x) : p.ang;
+      p.dashT = DASH.time; p.iframes = DASH.iframes; p.dashCd = DASH.cooldown;
+      burst(g, p.x, p.y, '#8f897c', 8, 90);
+      g.events.push({ type: 'dash', x: p.x, y: p.y });
+    }
+  }
+  if (p.dashT > 0) {
+    p.dashT -= dt;
+    g.world.move(p, Math.cos(p.dashAng) * DASH.speed * dt, Math.sin(p.dashAng) * DASH.speed * dt);
+    g.ghosts.push({ x: p.x, y: p.y, ang: p.ang, life: 0.22 });
+  } else g.world.move(p, mv.x * PLAYER.speed * dt, mv.y * PLAYER.speed * dt);
   p.step += Math.hypot(p.x - ox, p.y - oy) * 0.11;
+
+  if (input.swapQueued) {
+    input.swapQueued = false;
+    if (p.special) {
+      p.useSpecial = !p.useSpecial;
+      g.events.push({ type: 'equip', weapon: weaponInHand(g) });
+    }
+  }
 
   // Aim: auto-aim by default (always on touch); manual mode aims at the cursor.
   const auto = input.touchMode || input.aimMode === 'auto';
@@ -54,12 +93,36 @@ export function updatePlayer(g: Game, input: Input, dt: number) {
   p.swing = Math.max(0, p.swing - dt);
   p.hurt = Math.max(0, p.hurt - dt);
   if (input.firing && p.cd <= 0) {
-    if (p.ammo > 0) fireGun(g);
+    const w = weaponInHand(g);
+    if (w !== 'pistol' && !(outOfReach(g, w) && p.ammo > 0)) fireSpecial(g, w);
+    else if (p.ammo > 0) fireGun(g);
     else swingBat(g);
   }
 }
 
-/** One trigger pull: 1 round of ammo, 1–3 bullets fanned out depending on firepower. */
+/** Is the auto-aim target too far for this short-range special? (Then the pistol fires instead.) */
+function outOfReach(g: Game, w: WeaponId) {
+  const share = SHORT_RANGE[w], t = g.p.target;
+  if (!share || !t) return false;
+  const W = WEAPONS[w];
+  return Math.hypot(t.x - g.p.x, t.y - g.p.y) - t.r > W.speed * W.life * share;
+}
+
+/** Muzzle flash, light, recoil and the shot event shared by every gun. */
+function muzzle(g: Game, weapon: WeaponId | 'pistol', kick: number, light: number, brass: boolean) {
+  const p = g.p, mx = p.x + Math.cos(p.ang) * 22, my = p.y + Math.sin(p.ang) * 22;
+  if (weapon !== 'flamer') {
+    g.fx.push({ x: mx, y: my, vx: 0, vy: 0, life: 0.05, max: 0.05, c: '#ffe2a0', s: 6 + p.power });
+    p.flash = 0.06;
+  }
+  flash(g, mx, my, light, 0.07, weapon === 'flamer' ? '255,140,50' : '255,200,120');
+  if (brass) ejectCasing(g, p.x + Math.cos(p.ang) * 8, p.y + Math.sin(p.ang) * 8, p.ang);
+  g.cam.kx -= Math.cos(p.ang) * kick; g.cam.ky -= Math.sin(p.ang) * kick;
+  shake(g, Math.min(4, kick * 0.3), 4);
+  g.events.push({ type: 'shot', x: p.x, y: p.y, power: p.power, weapon });
+}
+
+/** One pistol pull: 1 round of ammo, 1–3 bullets fanned out depending on firepower. */
 function fireGun(g: Game) {
   const p = g.p, lv = FIREPOWER.levels[p.power];
   p.ammo--;
@@ -71,16 +134,48 @@ function fireGun(g: Game) {
       vx: Math.cos(a) * GUN.speed, vy: Math.sin(a) * GUN.speed, life: GUN.life, dmg: lv.damage, from: 'player',
     });
   }
-  // Muzzle flash, light, brass, recoil
-  const mx = p.x + Math.cos(p.ang) * 22, my = p.y + Math.sin(p.ang) * 22;
-  g.fx.push({ x: mx, y: my, vx: 0, vy: 0, life: 0.05, max: 0.05, c: '#ffe2a0', s: 6 + p.power });
-  p.flash = 0.06;
-  flash(g, mx, my, 150 + p.power * 15, 0.07);
-  ejectCasing(g, p.x + Math.cos(p.ang) * 8, p.y + Math.sin(p.ang) * 8, p.ang);
-  const kick = 2.5 + p.power * 0.6;
-  g.cam.kx -= Math.cos(p.ang) * kick; g.cam.ky -= Math.sin(p.ang) * kick;
-  shake(g, 0.6 + p.power * 0.25, 3);
-  g.events.push({ type: 'shot', x: p.x, y: p.y, power: p.power });
+  muzzle(g, 'pistol', 2.5 + p.power * 0.6, 150 + p.power * 15, true);
+}
+
+/** Special weapons: one unit of ammo per pull; back to the pistol when empty. */
+function fireSpecial(g: Game, id: WeaponId) {
+  const p = g.p, W = WEAPONS[id], sp = p.special!;
+  sp.ammo--;
+  p.cd = W.cooldown;
+  const dmg = W.damage * SPECIAL_POWER_MULT[p.power];
+
+  if (id === 'launcher') {
+    // Lob a grenade at the target (or straight ahead), capped at its range.
+    const t = p.target, d = t ? Math.min(GRENADE.range, Math.hypot(t.x - p.x, t.y - p.y)) : GRENADE.range * 0.7;
+    const tx = p.x + Math.cos(p.ang) * d, ty = p.y + Math.sin(p.ang) * d;
+    g.bullets.push({
+      x: p.x, y: p.y, vx: 0, vy: 0, life: GRENADE.flight, dmg: GRENADE.damage * Math.sqrt(SPECIAL_POWER_MULT[p.power]), from: 'player', grenade: true,
+      lob: { sx: p.x, sy: p.y, tx, ty, T: GRENADE.flight },
+    });
+    muzzle(g, id, W.kick, 170, false);
+  } else {
+    for (let i = 0; i < W.shots; i++) {
+      const a = p.ang + (i - (W.shots - 1) / 2) * W.fan + range(g.rng, -W.spread, W.spread);
+      const v = W.speed * (id === 'shotgun' ? range(g.rng, 0.85, 1.1) : 1);
+      g.bullets.push({
+        x: p.x + Math.cos(a) * GUN.muzzle, y: p.y + Math.sin(a) * GUN.muzzle,
+        vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: W.life, dmg, from: 'player',
+        knock: W.knock || undefined, pierce: W.pierce || undefined, flame: id === 'flamer' || undefined,
+      });
+    }
+    if (id === 'flamer' && ++p.flameN % FLAMER.poolEvery === 0) {
+      // A small fire pool where the stream lands (burns zombies, not you while you keep moving).
+      const reach = W.speed * W.life * 0.8;
+      const fx = p.x + Math.cos(p.ang) * reach, fy = p.y + Math.sin(p.ang) * reach;
+      if (!g.world.solidPx(fx, fy)) addHazard(g, 'fire', fx, fy, FLAMER.poolRadius, false);
+    }
+    muzzle(g, id, W.kick, id === 'shotgun' ? 230 : id === 'flamer' ? 120 : 140, id !== 'flamer');
+  }
+  if (sp.ammo <= 0) {
+    p.special = null;
+    p.useSpecial = false;
+    g.events.push({ type: 'equip', weapon: 'pistol' });
+  }
 }
 
 function swingBat(g: Game) {

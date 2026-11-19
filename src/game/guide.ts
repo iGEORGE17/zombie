@@ -54,9 +54,25 @@ export function nextHint(g: Game, touch = false): Hint {
     };
   }
 
-  const { story, piece, boss } = g.stage;
+  const { story } = g.stage;
   if (g.t < 13 && g.p.power === 0) return { urgent: false, text: story.tip };
+  if (g.t < 19 && p.dashCd <= 0) {
+    return {
+      urgent: false,
+      text: touch ? 'Tap DASH to dodge through bites, bullets and fire.' : 'Press Shift or E (or right-click) to dash: you dodge through bites, bullets and fire.',
+    };
+  }
 
+  const h = objectiveHint(g);
+  // With only the pistol, point out a weapon crate when one is close.
+  const crate = p.special ? null : nearest(g, 'weapon');
+  if (crate && dist(g, crate.x, crate.y) < 10 * T) h.text += ` Weapon crate ${where(g, crate.x, crate.y)}.`;
+  return h;
+}
+
+/** Walks the player through the stage: search zone, piece, boss, goal. */
+function objectiveHint(g: Game): Hint {
+  const p = g.p, { story, piece, boss } = g.stage;
   const total = totalPieces(g);
   if (g.pieces < total) {
     const it = g.items.find((i) => i.type === 'piece');

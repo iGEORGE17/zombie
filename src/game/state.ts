@@ -1,5 +1,5 @@
 import { FlowField } from '../ai/flowfield';
-import { DIFFICULTY, type Difficulty, type EnemyKind, PLAYER, SPAWN, T, TAU } from '../config';
+import { DIFFICULTY, type Difficulty, type EnemyKind, PLAYER, SPAWN, T, TAU, WEAPON_DROPS } from '../config';
 import { type RNG, range } from '../core/rng';
 import { compoundCentre, pieceArea, startPos } from '../stages';
 import type { Level } from '../world/level';
@@ -28,9 +28,10 @@ export function newGame(level: Level, hooks: Hooks, { diff = DIFFICULTY.standard
     t: 0,
     p: {
       x: start.x, y: start.y, r: PLAYER.radius, hp: PLAYER.hp, inf: 0, ammo: diff.startAmmo,
-      cd: 0, ang: 0, hurt: 0, swing: 0, target: null, power: 0, scavKills: 0, step: 0, flash: 0,
+      cd: 0, ang: 0, hurt: 0, swing: 0, target: null, power: 0, scavKills: 0, step: 0, flash: 0, inHazard: false,
+      dashT: 0, dashCd: 0, iframes: 0, dashAng: 0, special: null, useSpecial: false, flameN: 0,
     },
-    enemies: [], bullets: [], items: [], fx: [], decals: [], popups: [], corpses: [], casings: [], flashes: [], events: [], boss,
+    enemies: [], bullets: [], items: [], fx: [], decals: [], popups: [], corpses: [], casings: [], flashes: [], hazards: [], hazardT: 0, ghosts: [], events: [], boss,
     pieces: 0, piecePos: [], kills: 0, zone: null, goal: '',
     score: 0, streak: 0, streakT: 0, bestStreak: 0,
     spawnT: SPAWN.initialDelay, flowT: 0, shake: 0, over: false,
@@ -38,18 +39,21 @@ export function newGame(level: Level, hooks: Hooks, { diff = DIFFICULTY.standard
 
   g.piecePos = stage.pieces.map((pc) => world.walkableTileIn(rng, ...pieceArea(pc.cell)));
 
+  // Ash Crew: every Nth one is a Torch on stages that have them (no extra RNG draws either way).
+  let crew = 0;
+  const ash = (): EnemyKind => (stage.torchEvery && ++crew % stage.torchEvery === 0 ? 'torch' : 'scav');
   // Ash Crew camps guard each piece, more for later pieces
   g.piecePos.forEach((pp, k) => {
     for (let n = 0; n < stage.campBase + k; n++) {
       const a = range(rng, 0, TAU), d = range(rng, 2.5, 5) * T;
       const q = world.snap(pp.x + Math.cos(a) * d, pp.y + Math.sin(a) * d);
-      if (q) g.enemies.push(mk('scav', q.x, q.y));
+      if (q) g.enemies.push(mk(ash(), q.x, q.y));
     }
   });
-  // Roaming scavs away from the start
+  // Roaming Ash Crew away from the start
   for (let n = 0; n < 5; n++) {
     const q = world.walkableTileIn(rng, ...stage.areas.roamingScavs);
-    g.enemies.push(mk('scav', q.x, q.y));
+    g.enemies.push(mk(ash(), q.x, q.y));
   }
   // The boss and its guards
   g.enemies.push(boss);
@@ -68,6 +72,13 @@ export function newGame(level: Level, hooks: Hooks, { diff = DIFFICULTY.standard
   }
 
   placeObjective(g);
+  // Weapon crates last, so they never shift the draws that place everything above.
+  if (stage.weapons.length) {
+    for (let n = 0; n < WEAPON_DROPS.crates; n++) {
+      const q = world.walkableTileIn(rng, 1, 1, 70, 54);
+      g.items.push({ type: 'weapon', w: stage.weapons[Math.floor(rng() * stage.weapons.length)], x: q.x, y: q.y });
+    }
+  }
   g.flow.compute(world.grid, g.p.x, g.p.y);
   hooks.radio('Command', stage.story.intro);
   return g;

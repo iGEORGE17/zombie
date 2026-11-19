@@ -19,7 +19,7 @@ function edges(ctx: Ctx, view: View, rgb: string, a: number, inner = 0.35) {
 /** Damage flash, low-health pulse and the infection creeping in from the edges. */
 export function drawScreenFx(ctx: Ctx, g: Game, view: View) {
   const p = g.p;
-  if (p.hurt > 0) edges(ctx, view, '200,30,25', p.hurt * 2.4, 0.2);
+  if (p.hurt > 0) edges(ctx, view, '200,30,25', p.hurt * 1.7, 0.25);
   if (p.hp < 35 && p.hp > 0) {
     const beat = reducedMotion ? 0.5 : (Math.sin(g.t * (5 + (35 - p.hp) * 0.15)) + 1) / 2;
     edges(ctx, view, '150,10,10', (0.25 + beat * 0.25) * (1 - p.hp / 35) + 0.15, 0.3);

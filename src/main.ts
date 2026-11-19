@@ -5,7 +5,7 @@ import './styles.css';
 import { soundFrame } from './audio/director';
 import { engine } from './audio/engine';
 import { music } from './audio/music';
-import { play } from './audio/sfx';
+import { play, setRain } from './audio/sfx';
 import { DIFFICULTY, MH, MW, T, isBoss } from './config';
 import { $ } from './core/dom';
 import { reducedMotion } from './core/env';
@@ -20,14 +20,15 @@ import { attachTouch } from './input/touch';
 import { platform } from './platform/crazygames';
 import { measureView, render } from './render/renderer';
 import {
-  getRecord, isUnlocked, loadAimMode, loadAudio, loadCleared, loadDifficulty, loadStage, markCleared,
-  saveAimMode, saveAudio, saveDifficulty, saveRun, saveStage, syncProgress,
+  getRecord, isUnlocked, loadAimMode, loadAudio, loadCleared, loadDifficulty, loadRecords, loadStage, markCleared,
+  recordKey, saveAimMode, saveAudio, saveDifficulty, saveRun, saveStage, syncProgress,
 } from './save/prefs';
-import { type StageDef, nextStage, stageById } from './stages';
+import { STAGES, type StageDef, nextStage, stageById } from './stages';
 import { Hud } from './ui/hud';
 import { Radio } from './ui/radio';
 import {
   fadeThrough, mountDifficultyPicker, mountStagePicker, setToggle, showEnd, showScreen, showStageBrief, showStageCard,
+  showStarTotal, stepStage,
 } from './ui/screens';
 import { type Level, makeLevel } from './world/level';
 
@@ -80,6 +81,7 @@ const hooks: Hooks = {
     } else play('lose');
     refreshStagePicker();
     music.play('menu');
+    setRain(false);
     // Let the last hit land before the card comes up.
     setTimeout(() => { if (state === 'end') showEnd(game, reason, r, prev); }, reason === 'win' ? 500 : 900);
   },
@@ -100,10 +102,17 @@ function selectStage(s: StageDef) {
 
 function refreshStagePicker() {
   const cleared = loadCleared();
-  mountStagePicker(
-    stage.id, (s) => isUnlocked(s, cleared), (s) => getRecord(s.id, difficulty),
-    (s) => levelFor(s).layers?.mini ?? null, (id) => selectStage(stageById(id)),
-  );
+  mountStagePicker({
+    selected: stage.id,
+    unlocked: (s) => isUnlocked(s, cleared),
+    record: (s) => getRecord(s.id, difficulty),
+    thumb: (s) => levelFor(s).layers?.mini ?? null,
+    onSelect: (id) => selectStage(stageById(id)),
+    onPlayable: (ok) => { startBtn.disabled = !ok; startBtn.textContent = ok ? 'Play' : 'Locked'; },
+  });
+  const records = loadRecords();
+  const got = STAGES.reduce((n, s) => n + Object.values(DIFFICULTY).reduce((m, d) => m + (records[recordKey(s.id, d.id)]?.stars ?? 0), 0), 0);
+  showStarTotal(got, STAGES.length * Object.keys(DIFFICULTY).length * 3);
 }
 
 function start() {
@@ -117,14 +126,16 @@ function start() {
     releaseFocus();
     last = performance.now();
     platform.gameplayStart();
-    music.play('run');
+    music.play(stage.music ?? 'run');
     music.setMuffled(false);
+    setRain(!!stage.theme.rain);
     play('start');
   });
 }
 
 function toMenu() {
   platform.gameplayStop();
+  setRain(false);
   state = 'menu';
   game = freshGame();
   input.reset();
@@ -141,6 +152,7 @@ function pause(byBlur = false) {
   showScreen('pause');
   input.reset();
   music.setMuffled(true);
+  setRain(false);
   if (!byBlur) platform.gameplayStop();
 }
 
@@ -150,6 +162,7 @@ function resume() {
   showScreen(null);
   releaseFocus();
   music.setMuffled(false);
+  setRain(!!game.stage.theme.rain);
   last = performance.now();
   platform.gameplayStart();
 }
@@ -198,6 +211,7 @@ function present(real: number) {
   soundFrame(game, real);
   for (const e of game.events) {
     if (e.type === 'kill') hitStop = Math.max(hitStop, isBoss(e.kind) ? 0.4 : 0.035);
+    if (e.type === 'phase' || e.type === 'split') hitStop = Math.max(hitStop, 0.2);
   }
   game.events.length = 0;
   const b = game.boss;
@@ -269,8 +283,14 @@ function boot() {
       radio.push('Aim', input.aimMode === 'auto' ? 'Auto-aim on. Point at an enemy to pick it.' : 'Manual aim. Aim with the mouse.');
     },
   );
+  // Arrow keys browse the stage carousel on the title screen.
+  addEventListener('keydown', (e) => {
+    if (state !== 'menu' || $('menu').hidden) return;
+    if (e.code === 'ArrowLeft') stepStage(-1);
+    else if (e.code === 'ArrowRight') stepStage(1);
+  });
   attachPointer(input, canvas);
-  attachTouch(input, canvas, $('knob'), $('fire'));
+  attachTouch(input, canvas, $('knob'), $('fire'), $('dashBtn'), $('weapon'));
   addEventListener('blur', () => pause(true));
   addEventListener('resize', () => { view = measureView(canvas); });
 
@@ -293,7 +313,6 @@ function boot() {
   for (const id of ['musicBtn', 'pMusicBtn']) $(id).onclick = () => setAudio({ music: !audio.music });
   setAudio(audio);
 
-  startBtn.disabled = false;
   showScreen('menu');
   music.play('menu');
   requestAnimationFrame(frame);

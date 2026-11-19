@@ -1,6 +1,10 @@
-import type { EnemyKind } from '../config';
+import type { EnemyKind, WeaponId } from '../config';
 
-export type StageId = 'dead-city' | 'radio-tower';
+export type StageId = 'dead-city' | 'radio-tower' | 'quarantine-ward' | 'harbor-docks' | 'okoro-lab';
+/** Map generator: Dead City's street grid, or a stage-specific layout. */
+export type Layout = 'downtown' | 'ironworks' | 'campus' | 'harbor' | 'island';
+export type PieceStyle = 'page' | 'fuse' | 'keycard' | 'canister' | 'drive';
+export interface SpawnExtra { kind: EnemyKind; chance: number; after: number }
 type RGB = [number, number, number];
 /** Inclusive tile rect [x0, y0, x1, y1]. */
 export type TileRect = [number, number, number, number];
@@ -26,12 +30,21 @@ export interface Theme {
   roof: { hue: number; sat: number; acSat: number; base: number };
   cars: string[];
   /** What the solid props on park tiles look like. */
-  props: 'trees' | 'crates';
+  props: 'trees' | 'crates' | 'barrels';
   /** How the goal block is drawn. */
-  compound: 'lab' | 'tower';
+  compound: 'lab' | 'tower' | 'hospital' | 'dock' | 'bunker';
+  /** Weather: rain streaks and ambience; fog (0..1) thickens the dark and shortens your light. */
+  rain?: boolean;
+  fog?: number;
+  /** Sea colours [base, ripple], pier wood, fence steel (stages with that terrain). */
+  water?: [string, string];
+  deck?: string;
+  fence?: string;
+  /** 'dirt': unmarked tracks, no lane lines or crosswalks. */
+  roads?: 'asphalt' | 'dirt';
   /** Goal marker / glow colour, "r,g,b". */
   goalRgb: string;
-  mini: { ground: RGB; road: RGB; building: RGB; park: RGB; prop: RGB; wall: RGB; compound: RGB };
+  mini: { ground: RGB; road: RGB; building: RGB; park: RGB; prop: RGB; wall: RGB; compound: RGB; water?: RGB; deck?: RGB; fence?: RGB };
 }
 
 export interface StageDef {
@@ -45,6 +58,8 @@ export interface StageDef {
   seed: number;
   /** Par time in seconds on Standard (beat it for a star). */
   par: number;
+  /** How the map is laid out, and its block mix. */
+  layout: Layout;
   city: { parkChance: number; alleyChance: number };
   /** City block [i, j] of the goal compound (boss arena and final objective). */
   goal: { i: number; j: number };
@@ -55,15 +70,24 @@ export interface StageDef {
   theme: Theme;
 
   /** The three things you collect. */
-  piece: { noun: string; hud: string; look: string; style: 'page' | 'fuse' };
+  piece: { noun: string; hud: string; look: string; style: PieceStyle };
   pieces: { cell: [number, number]; text: string }[];
   /** Ash Crew per guard camp at piece k: campBase + k. */
   campBase: number;
   /** The final pickup in the compound once the boss is dead. */
-  goalItem: { style: 'antidote' | 'console' };
-  boss: { kind: Extract<EnemyKind, 'kane' | 'abomination'>; name: string; guards: { kind: EnemyKind; n: number }[] };
-  /** Extra horde types for this stage. */
-  spawn: { spitterChance: number; spitterAfter: number };
+  goalItem: { style: 'antidote' | 'console' | 'sample' | 'boat' | 'synth' };
+  boss: { kind: Extract<EnemyKind, 'kane' | 'abomination' | 'patient0' | 'vex' | 'matriarch'>; name: string; guards: { kind: EnemyKind; n: number }[] };
+  /** Every Nth Ash Crew member (camps and roamers) is a molotov-throwing Torch. */
+  torchEvery?: number;
+  /**
+   * Horde for this stage. Each extra costs exactly one RNG draw once its time has come, checked in order,
+   * so a stage without extras keeps the original spawn sequence. `horde` scales the cap and the spawn rate.
+   */
+  spawn: { extras: SpawnExtra[]; horde?: number };
+  /** In-run music track. */
+  music?: 'run' | 'run2';
+  /** Special weapons that can turn up in crates and Ash Crew drops on this stage. */
+  weapons: WeaponId[];
 
   story: {
     intro: string;

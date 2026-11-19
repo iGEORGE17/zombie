@@ -9,7 +9,7 @@ Developer portal: https://developer.crazygames.com/
 npm run package   # typecheck + build + zip → antidote-run-crazygames.zip
 ```
 
-Upload the zip (or the contents of `dist/`). `index.html` is at the root, every path is relative, and the bundle is about 3 MB in 11 files (2.8 MB of that is the two music tracks).
+Upload the zip (or the contents of `dist/`). `index.html` is at the root, every path is relative, and the bundle is about 4.8 MB in 12 files, almost all of it the three music tracks.
 
 ## 2. Store media (already in `store/`)
 
@@ -25,7 +25,7 @@ Covers show only the title. They are rendered by the game itself (`tools/covers.
 
 ## 3. Form answers
 
-- **Title:** Antidote Run (two stages: 1 · Dead City, 2 · Radio Tower, unlocked by beating Stage 1)
+- **Title:** Antidote Run (five stages, each unlocked by beating the one before: Dead City, Radio Tower, Quarantine Ward, Harbor Docks, Okoro's Lab)
 - **Genre / tags:** Shooting, Zombie, Survival, Top-down, Action
 - **Orientation (mobile):** Landscape
 - **Platforms:** Desktop and mobile (keyboard + mouse, touch)
@@ -37,24 +37,26 @@ Covers show only the title. They are rendered by the game itself (`tools/covers.
 
 ### Description
 
-> You've been bitten, and the infection climbs every second. Before she vanished, Dr. Ada Okoro split the antidote formula across three journal pages hidden in Lazarus City. Follow the trail page by page, fight through the undead horde and the Ash Crew's armed scavengers, then storm the lab and take the cure from their leader, Kane. Every two Ash Crew you take down powers up your gun, from hot rounds to a triple shot, and you'll want all of it for Kane. Grab suppressant vials to hold off the infection and ammo to keep firing; when you run dry, swing the bat. Auto-aim locks onto the nearest threat and on-screen hints always tell you what to do next. Chain kills for a score multiplier, beat the par time and finish with the infection under control to earn all three stars. New to it? Beginner mode gives you a slower horde, 1000 rounds and 12 minutes before you turn.
+> You've been bitten, and the infection climbs every second. Before she vanished, Dr. Ada Okoro split the antidote formula across three journal pages hidden in Lazarus City. Follow the trail page by page, fight through the undead horde and the Ash Crew's armed scavengers, then storm the lab and take the cure from their leader, Kane. Every two Ash Crew you take down powers up your gun, from hot rounds to a triple shot, and you'll want all of it for Kane. Crack open weapon crates for a shotgun, SMG, flamethrower or grenade launcher, and dash through bites, bullets and fire. Grab suppressant vials to hold off the infection and ammo to keep firing; when you run dry, swing the bat. Auto-aim locks onto the nearest threat and on-screen hints always tell you what to do next. Chain kills for a score multiplier, beat the par time and finish with the infection under control to earn all three stars. New to it? Beginner mode gives you a slower horde, 1000 rounds and 12 minutes before you turn.
 
-> Beat Dead City to unlock Stage 2, Radio Tower: hunt three relay fuses through the Ironworks District, dodge acid-spitting zombies, and bring down the Abomination to broadcast the cure.
+> Five stages, each with a new threat and its own boss: broadcast the cure from the Radio Tower past the Abomination, recover the original strain from Patient Zero in the Quarantine Ward, fight Vex and his molotov-throwing Torches for the last boat at the rain-soaked Harbor Docks, and face the Matriarch in the fog of Okoro's Lab.
 
 ### Controls
 
 > WASD or arrow keys: move
 > Space or hold left mouse button: shoot (auto-aims at the nearest enemy)
 > Mouse: point at an enemy to target it
+> Shift, E or right mouse button: dash (dodge through attacks)
+> Q: swap between the pistol and a special weapon
 > T: switch auto-aim on/off (manual aim follows the mouse)
 > P: pause (or the pause button under the minimap)
-> Touch: left joystick to move, FIRE button auto-aims at the nearest enemy, pause button under the minimap
+> Touch: left joystick to move, FIRE button auto-aims at the nearest enemy, DASH button to dodge, tap the weapon panel to swap weapons, pause button under the minimap
 
 ## 4. Compliance checklist
 
 | Requirement | Status |
 |---|---|
-| Size ≤ 50 MB initial / 250 MB total, ≤ 1500 files | ~3 MB, 11 files |
+| Size ≤ 50 MB initial / 250 MB total, ≤ 1500 files | ~4.8 MB, 12 files |
 | Relative paths only | `base: './'`; checked in `dist/index.html` |
 | No external requests besides the SDK | Fonts and music are bundled; only `sdk.crazygames.com` is requested |
 | SDK v3 loaded in `<head>`, `init()` before use | `index.html` (async, so a slow or blocked SDK host can't stall the page), `src/platform/crazygames.ts` waits for it |
@@ -89,6 +91,7 @@ Covers show only the title. They are rendered by the game itself (`tools/covers.
 Sound effects are synthesised in code (`src/audio/sfx.ts`). Music, both CC0 (public domain), from OpenGameArt:
 
 - Menu: "EmptyCity: Background Music" by yd, https://opengameart.org/content/emptycity-background-music
-- Runs: "Bio-Hazard (Menu/Stage)" by Centurion_of_war, https://opengameart.org/content/bio-hazard-menustage
+- Stages 1–3: "Bio-Hazard (Menu/Stage)" by Centurion_of_war, https://opengameart.org/content/bio-hazard-menustage
+- Stages 4–5: "The Plague" by Indieteur, https://opengameart.org/content/the-plague
 
-Both are loudness-normalised MP3 re-encodes in `src/assets/audio/`; the menu track has its trailing silence trimmed so it loops cleanly.
+All three are loudness-normalised MP3 re-encodes in `src/assets/audio/`. The menu track has its trailing silence trimmed, and "The Plague" is cut before its fade-out, so both loop cleanly.

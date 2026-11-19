@@ -1,7 +1,8 @@
-import { PICKUP, PLAYER } from '../config';
+import { PICKUP, PLAYER, WEAPONS } from '../config';
 import { compass, toMetres } from '../core/math';
 import { burst, flash } from './fx';
 import { placeObjective, totalPieces } from './missions';
+import { equipWeapon } from './player';
 import { endGame } from './state';
 import type { Game, Item } from './types';
 
@@ -9,7 +10,7 @@ import type { Game, Item } from './types';
 const MAGNET = { range: 70, speed: 340 };
 
 const wanted = (g: Game, it: Item) =>
-  it.type === 'ammo' || it.type === 'vial' || (it.type === 'med' && g.p.hp < PLAYER.hp);
+  it.type === 'ammo' || it.type === 'vial' || it.type === 'weapon' || (it.type === 'med' && g.p.hp < PLAYER.hp);
 
 function popup(g: Game, text: string, c: string) {
   g.popups.push({ x: g.p.x, y: g.p.y - 22, text, life: 0.9, max: 0.9, c });
@@ -43,6 +44,13 @@ export function updateItems(g: Game, dt: number) {
         radio('Pickup', 'Suppressant vial. Infection pushed back.');
         popup(g, `−${PICKUP.vial}% INFECTION`, '#b5d67a');
         break;
+      case 'weapon': {
+        const W = WEAPONS[it.w ?? 'shotgun'];
+        equipWeapon(g, it.w ?? 'shotgun');
+        it.gone = true;
+        g.popups.push({ x: p.x, y: p.y - 30, text: `${W.name.toUpperCase()} +${W.ammo}`, life: 1.3, max: 1.3, c: '#ffd27a', big: true });
+        break;
+      }
       case 'piece': {
         it.gone = true;
         g.pieces++;

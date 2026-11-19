@@ -2,8 +2,8 @@ import type { Input } from './input';
 
 const STICK_RADIUS = 50;
 
-/** Virtual stick (first touch on the left half of the canvas) and a hold-to-fire button. */
-export function attachTouch(input: Input, canvas: HTMLCanvasElement, knob: HTMLElement, fire: HTMLElement) {
+/** Virtual stick (first touch on the left half of the canvas), hold-to-fire, a DASH button, and tap-to-swap weapons. */
+export function attachTouch(input: Input, canvas: HTMLCanvasElement, knob: HTMLElement, fire: HTMLElement, dash: HTMLElement, weapon: HTMLElement) {
   const s = input.stick;
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return;
@@ -29,6 +29,8 @@ export function attachTouch(input: Input, canvas: HTMLCanvasElement, knob: HTMLE
   addEventListener('pointercancel', end);
 
   fire.addEventListener('pointerdown', (e) => { e.preventDefault(); input.touchMode = true; input.fireHeld = true; });
+  dash.addEventListener('pointerdown', (e) => { e.preventDefault(); input.touchMode = true; input.dashQueued = true; });
+  weapon.addEventListener('pointerdown', (e) => { e.preventDefault(); input.swapQueued = true; });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave'] as const)
     fire.addEventListener(ev, () => { input.fireHeld = false; });
 }

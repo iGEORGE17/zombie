@@ -10,7 +10,13 @@ let heartT = 0;
 
 function onEvent(e: GameEvent) {
   switch (e.type) {
-    case 'shot': play('shot', { power: e.power }); break;
+    case 'shot':
+      if (e.weapon === 'pistol') play('shot', { power: e.power });
+      else play(e.weapon === 'launcher' ? 'launch' : e.weapon);
+      break;
+    case 'dash': play('dash'); break;
+    case 'boom': play('boom', e); music.duck(0.6, 0.6); break;
+    case 'equip': play('equip'); break;
     case 'enemyShot': play(e.boss ? 'bossShot' : 'enemyShot', e); break;
     case 'acid': play('acid', e); break;
     case 'hit': play(isZombie(e.kind) ? 'hit' : 'hitHuman', e); break;
@@ -24,13 +30,18 @@ function onEvent(e: GameEvent) {
     case 'hurt': play('hurt'); break;
     case 'pickup':
       if (e.item === 'piece') { play('piece'); music.duck(0.45, 1.2); }
-      else if (e.item !== 'goal') play(e.item);
+      else if (e.item !== 'goal' && e.item !== 'weapon') play(e.item);
       break;
     case 'powerUp': play('powerUp'); break;
     case 'windup': play('windup', e); break;
     case 'charge': play('charge', e); break;
     case 'scream': play('scream', e); music.duck(0.5, 1.4); break;
     case 'locked': play('locked'); break;
+    case 'burst': play('burst', e); break;
+    case 'glass': play('glass', e); break;
+    case 'nova': play('nova', e); break;
+    case 'split': play('split', e); music.duck(0.5, 1.2); break;
+    case 'phase': play('roar', e); music.duck(0.3, 1.8); break;
   }
 }
 

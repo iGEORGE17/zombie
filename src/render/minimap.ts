@@ -1,4 +1,4 @@
-import { MH, MW, T } from '../config';
+import { MH, MW, T, isAshCrew } from '../config';
 import { compoundCentre } from '../stages';
 import type { Game } from '../game/types';
 
@@ -13,8 +13,8 @@ export function drawMinimap(mctx: CanvasRenderingContext2D, g: Game) {
   }
   const goal = compoundCentre(g.stage);
   mctx.fillStyle = `rgb(${g.stage.theme.goalRgb})`; mctx.fillRect((goal.x / T) * sx - 3, (goal.y / T) * sy - 3, 6, 6);
-  // Only scavs that have spotted you show up, like radio chatter
+  // Only Ash Crew that have spotted you show up, like radio chatter
   mctx.fillStyle = 'rgba(209,69,59,.9)';
-  for (const e of g.enemies) if (e.kind === 'scav' && e.alert) mctx.fillRect((e.x / T) * sx - 1, (e.y / T) * sy - 1, 2.5, 2.5);
+  for (const e of g.enemies) if (isAshCrew(e.kind) && e.alert) mctx.fillRect((e.x / T) * sx - 1, (e.y / T) * sy - 1, 2.5, 2.5);
   mctx.fillStyle = '#fff'; mctx.beginPath(); mctx.arc((g.p.x / T) * sx, (g.p.y / T) * sy, 3, 0, 7); mctx.fill();
 }

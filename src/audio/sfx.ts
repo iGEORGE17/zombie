@@ -9,7 +9,9 @@ export type SfxName =
   | 'shot' | 'enemyShot' | 'bossShot' | 'acid' | 'hit' | 'hitHuman' | 'killZombie' | 'killHuman' | 'killBig'
   | 'bat' | 'ricochet' | 'hurt' | 'ammo' | 'med' | 'vial' | 'piece' | 'powerUp' | 'locked'
   | 'bossAlert' | 'windup' | 'charge' | 'scream' | 'groan' | 'heartbeat' | 'streak'
-  | 'click' | 'win' | 'lose' | 'start';
+  | 'click' | 'win' | 'lose' | 'start'
+  | 'burst' | 'glass' | 'nova' | 'split' | 'roar'
+  | 'shotgun' | 'smg' | 'flamer' | 'launch' | 'boom' | 'dash' | 'equip';
 
 interface Opts { x?: number; y?: number; power?: number; streak?: number }
 
@@ -18,6 +20,8 @@ const LIMIT: Partial<Record<SfxName, [gap: number, voices: number]>> = {
   shot: [0.03, 6], enemyShot: [0.05, 4], bossShot: [0.08, 2], hit: [0.035, 4], hitHuman: [0.04, 3],
   killZombie: [0.04, 4], killHuman: [0.05, 3], ricochet: [0.08, 2], hurt: [0.12, 2], groan: [0.6, 2],
   acid: [0.1, 2], ammo: [0.05, 2], heartbeat: [0.5, 1], click: [0.03, 2],
+  burst: [0.08, 3], glass: [0.06, 3], nova: [0.3, 1], split: [0.5, 1], roar: [1, 1],
+  shotgun: [0.1, 2], smg: [0.05, 4], flamer: [0.09, 2], launch: [0.1, 2], boom: [0.05, 3], dash: [0.1, 1], equip: [0.1, 1],
 };
 const DEFAULT_LIMIT: [number, number] = [0.02, 3];
 const MAX_VOICES = 28;
@@ -25,6 +29,32 @@ const MAX_VOICES = 28;
 const NEAR = 160, FAR = 1100;
 
 const listener = { x: 0, y: 0 };
+
+let rain: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+/** Rain ambience: a filtered noise loop under everything while a rain stage is live. */
+export function setRain(on: boolean) {
+  const ctx = engine.ctx;
+  if (!ctx) { if (on) engine.onReady(() => setRain(true)); return; }
+  if (on === !!rain) return;
+  const t = ctx.currentTime;
+  if (!on && rain) {
+    const r = rain;
+    r.gain.gain.setTargetAtTime(0.0001, t, 0.3);
+    r.src.stop(t + 1.5);
+    rain = null;
+    return;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = engine.noise; src.loop = true;
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6500;
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.setTargetAtTime(0.09, t, 0.8);
+  src.connect(hp).connect(lp).connect(gain).connect(engine.sfx);
+  src.start(t);
+  rain = { src, gain };
+}
 export function setListener(x: number, y: number) { listener.x = x; listener.y = y; }
 
 const lastPlay = new Map<SfxName, number>();
@@ -323,6 +353,91 @@ const SOUNDS: Record<SfxName, (v: Voice, o: Opts) => number> = {
     v.noise(0, 0.6, v.filter('bandpass', 300, v.env(0, 0.25, 0.25, 0.35), 1.5, 2400, 0, 0.6));
     v.wet(0.4);
     return 0.7;
+  },
+  shotgun(v) {
+    const k = rnd(0.95, 1.05);
+    v.noise(0, 0.25, v.filter('lowpass', 5000 * k, v.drive(2.4, v.env(0, 0.4, 0.001, 0.18)), 0.7, 500, 0, 0.2));
+    thump(v, 0, 130 * k, 34, 0.75, 0.2);
+    // Pump rack
+    v.noise(0.28, 0.04, v.filter('bandpass', 1800, v.env(0.28, 0.12, 0.001, 0.03), 5));
+    v.noise(0.36, 0.04, v.filter('bandpass', 1300, v.env(0.36, 0.12, 0.001, 0.03), 5));
+    v.wet(0.15);
+    return 0.45;
+  },
+  smg(v) {
+    const k = rnd(0.92, 1.08);
+    v.noise(0, 0.07, v.filter('bandpass', 2600 * k, v.drive(1.6, v.env(0, 0.26, 0.001, 0.05)), 1));
+    thump(v, 0, 210 * k, 70, 0.22, 0.05);
+    return 0.1;
+  },
+  flamer(v) {
+    v.noise(0, 0.18, v.filter('bandpass', 700, v.env(0, 0.5, 0.03, 0.14), 0.7, 1200, 0, 0.15), 0.6);
+    return 0.2;
+  },
+  launch(v) {
+    thump(v, 0, 160, 60, 0.55, 0.12);
+    v.noise(0, 0.1, v.filter('lowpass', 1200, v.env(0, 0.25, 0.002, 0.08)));
+    return 0.18;
+  },
+  boom(v) {
+    v.noise(0, 1, v.filter('lowpass', 2400, v.drive(2.6, v.env(0, 0.6, 0.003, 0.9)), 0.8, 120, 0, 0.9));
+    thump(v, 0, 85, 26, 0.7, 0.6);
+    v.wet(0.6);
+    return 1.1;
+  },
+  dash(v) {
+    v.noise(0, 0.2, v.filter('bandpass', 600, v.env(0, 0.4, 0.02, 0.16), 1.6, 2600, 0, 0.18));
+    return 0.22;
+  },
+  equip(v) {
+    for (const [at, f] of [[0, 900], [0.07, 1400]] as const)
+      v.noise(at, 0.04, v.filter('bandpass', f, v.env(at, 0.95, 0.001, 0.035), 6));
+    v.osc('triangle', 660, 990, 0.1, 0.12, v.env(0.1, 0.2, 0.005, 0.11));
+    return 0.25;
+  },
+  burst(v) {
+    // Wet pop, then a fizzing hiss
+    thump(v, 0, 120, 40, 0.7, 0.18);
+    v.noise(0, 0.12, v.filter('lowpass', 1800, v.env(0, 0.55, 0.002, 0.1), 2, 300, 0, 0.1));
+    v.noise(0.05, 0.9, v.filter('highpass', 2500, v.env(0.05, 0.12, 0.05, 0.8)));
+    v.wet(0.3);
+    return 1;
+  },
+  glass(v) {
+    // Shatter, then the fire catching
+    for (let i = 0; i < 4; i++) {
+      const f = rnd(3000, 6000), at = i * 0.015;
+      v.osc('triangle', f, f * 0.8, at, 0.08, v.env(at, 0.09, 0.001, 0.07));
+    }
+    v.noise(0, 0.08, v.filter('highpass', 3000, v.env(0, 0.3, 0.001, 0.07)));
+    v.noise(0.04, 0.7, v.filter('bandpass', 300, v.env(0.04, 0.45, 0.06, 0.6), 0.8, 1400, 0.04, 0.4));
+    v.wet(0.25);
+    return 0.8;
+  },
+  nova(v) {
+    v.noise(0, 0.5, v.filter('bandpass', 400, v.env(0, 0.5, 0.02, 0.45), 2, 2600, 0, 0.4));
+    v.osc('sawtooth', 220, 70, 0, 0.45, v.filter('lowpass', 1200, v.env(0, 0.25, 0.01, 0.4)));
+    v.wet(0.4);
+    return 0.6;
+  },
+  split(v) {
+    thump(v, 0, 90, 30, 0.8, 0.4);
+    v.noise(0, 0.5, v.filter('lowpass', 1400, v.drive(2, v.env(0, 0.5, 0.01, 0.45)), 2, 200, 0, 0.45));
+    const f = v.filter('bandpass', 900, v.env(0.03, 0.25, 0.05, 0.5), 5);
+    v.osc('sawtooth', 300, 120, 0.03, 0.55, f);
+    v.wet(0.5);
+    return 0.8;
+  },
+  roar(v) {
+    // Phase change: a long, distorted bellow over a sub drop
+    thump(v, 0, 70, 24, 1, 1);
+    for (const [f, q] of [[380, 4], [760, 6]] as const) {
+      const bp = v.filter('bandpass', f, v.drive(3.5, v.env(0, 0.45, 0.15, 1.4)), q);
+      const o = v.osc('sawtooth', 110, 60, 0, 1.6, bp);
+      o.frequency.linearRampToValueAtTime(160, v.t + 0.4);
+    }
+    v.wet(0.8);
+    return 1.8;
   },
   win(v) {
     [[261.6, 0], [329.6, 0.12], [392, 0.24], [523.3, 0.36], [659.3, 0.36], [784, 0.36]].forEach(([f, at]) => {

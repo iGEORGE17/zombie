@@ -89,6 +89,8 @@ export function updateFx(g: Game, dt: number) {
   }
   g.casings = g.casings.filter((k) => k.life > 0);
 
+  for (const gh of g.ghosts) gh.life -= dt;
+  g.ghosts = g.ghosts.filter((gh) => gh.life > 0);
   for (const f of g.flashes) f.life -= dt;
   g.flashes = g.flashes.filter((f) => f.life > 0);
 

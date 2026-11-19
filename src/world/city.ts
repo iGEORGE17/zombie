@@ -1,17 +1,57 @@
 import { CELL, MH, MW, Tile } from '../config';
 import { type RNG, range, rangeInt } from '../core/rng';
+import type { Layout } from '../stages/types';
+import { campus } from './layouts/campus';
+import { emptyDecor } from './layouts/common';
+import { harbor } from './layouts/harbor';
+import { ironworks } from './layouts/ironworks';
+import { island } from './layouts/island';
 
-/** A building roof: tile rect, shade 0..1, and rooftop AC units [x, y, size] as fractions. */
-export interface Roof { x: number; y: number; w: number; h: number; s: number; ac: [number, number, number][] }
-export interface City { grid: Uint8Array; roofs: Roof[]; trees: [number, number][] }
+/**
+ * A building roof: tile rect, shade 0..1, and rooftop AC units [x, y, size] as fractions.
+ * `tint` (a hue) marks a shipping container, drawn as corrugated steel instead of a roof.
+ */
+export interface Roof { x: number; y: number; w: number; h: number; s: number; ac: [number, number, number][]; tint?: number }
+
+/** Art-only features the bake needs; none of it changes collision. */
+export interface CityDecor {
+  /** Rail corridors along roads (inclusive tile rects). */
+  rails: [number, number, number, number][];
+  /** Solid props drawn as trees whatever the stage's prop style (island jungle). */
+  palms: [number, number][];
+  /** Moored boats: world-tile centre and heading. */
+  boats: { x: number; y: number; rot: number }[];
+  /** Open checkpoint gaps in a fence line (inclusive tile rects). */
+  gates: [number, number, number, number][];
+  /** Map edges that face open sea: the border wall there is drawn as water. */
+  sea: { n: boolean; s: boolean; e: boolean; w: boolean };
+}
+export interface City { grid: Uint8Array; roofs: Roof[]; trees: [number, number][]; decor: CityDecor }
 
 export interface CityOptions {
+  /** Which generator lays the stage out. */
+  layout: Layout;
   /** City block [i, j] of the goal compound. */
   goal: { i: number; j: number };
   /** Chance a block is a park / yard instead of buildings. */
   parkChance: number;
   /** Chance a large building is split by an alley. */
   alleyChance: number;
+  /** Start tile: everything walkable must stay reachable from here. */
+  start: { x: number; y: number };
+  /** Blocks [i, j] that must keep their own content (the pieces' search zones). */
+  protect: [number, number][];
+}
+
+/** Lay out the stage with its generator. */
+export function buildCity(r: RNG, opts: CityOptions): City {
+  switch (opts.layout) {
+    case 'ironworks': return ironworks(r, opts);
+    case 'campus': return campus(r, opts);
+    case 'harbor': return harbor(r, opts);
+    case 'island': return island(r, opts);
+    default: return downtown(r, opts);
+  }
 }
 
 /**
@@ -19,7 +59,7 @@ export interface CityOptions {
  * Each block is a park, or a building, sometimes split by an alley.
  * The RNG call order is part of the city's identity; changing it changes every seed.
  */
-export function buildCity(r: RNG, opts: CityOptions): City {
+function downtown(r: RNG, opts: CityOptions): City {
   const grid = new Uint8Array(MW * MH);
   const roofs: Roof[] = [];
   const trees: [number, number][] = [];
@@ -79,5 +119,5 @@ export function buildCity(r: RNG, opts: CityOptions): City {
         }
       } else roof(ix0, iy0, ix1 - ix0 + 1, iy1 - iy0 + 1);
     }
-  return { grid, roofs, trees };
+  return { grid, roofs, trees, decor: emptyDecor() };
 }

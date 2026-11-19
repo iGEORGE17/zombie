@@ -2,7 +2,7 @@ import { CELL, MH, MW, T, Tile } from '../config';
 import { type RNG, range, rangeInt } from '../core/rng';
 import type { Theme } from '../stages';
 import type { City } from './city';
-import { isRoad } from './world';
+import { isRoad, isSolid } from './world';
 
 /** A static light baked into the level: street lamps and burning wrecks. */
 export interface LevelLight { x: number; y: number; r: number; rgb: string; kind: 'lamp' | 'fire'; seed: number; broken?: boolean }
@@ -22,13 +22,21 @@ type Ctx = CanvasRenderingContext2D;
  * Uses `r` after buildCity, so the art is seed-stable and never changes the city layout.
  */
 export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: number }): Layers {
-  const { grid, roofs, trees } = city;
+  const { grid, roofs, trees, decor } = city;
   const ground = document.createElement('canvas');
   ground.width = MW * T;
   ground.height = MH * T;
   const g = ground.getContext('2d')!;
   const lights: LevelLight[] = [];
   const tile = (x: number, y: number) => (x < 0 || y < 0 || x >= MW || y >= MH ? Tile.Wall : grid[y * MW + x]);
+  /** Open street (not water, deck, fence or a hall built over the road). */
+  const road = (x: number, y: number) => tile(x, y) === Tile.Ground && isRoad(x, y);
+  /** Border wall that faces open sea, drawn as water. */
+  const seaWall = (x: number, y: number) =>
+    (y === 0 && decor.sea.n) || (y === MH - 1 && decor.sea.s) || (x === 0 && decor.sea.w) || (x === MW - 1 && decor.sea.e);
+  const wet = (x: number, y: number) => tile(x, y) === Tile.Water || (tile(x, y) === Tile.Wall && seaWall(x, y));
+  const dirt = theme.roads === 'dirt';
+  const [waterBase, waterRipple] = theme.water ?? ['#0f1a26', 'rgba(150,190,230,.10)'];
 
   g.fillStyle = theme.ground;
   g.fillRect(0, 0, ground.width, ground.height);
@@ -43,6 +51,7 @@ export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: num
   // Sidewalks around every block (drawn first; block tiles paint over the inside)
   for (let j = 0; j * CELL + 2 < MH - 1; j++)
     for (let i = 0; i * CELL + 2 < MW - 1; i++) {
+      if (tile(i * CELL + 5, Math.min(j * CELL + 5, MH - 2)) === Tile.Water) continue; // a flooded lot
       const x0 = (i * CELL + 2) * T, y0 = (j * CELL + 2) * T;
       const w = (Math.min(i * CELL + 8, MW - 2) - (i * CELL + 2) + 1) * T, h = (Math.min(j * CELL + 8, MH - 2) - (j * CELL + 2) + 1) * T;
       g.fillStyle = theme.sidewalk; g.fillRect(x0 - 9, y0 - 9, w + 18, h + 18);
@@ -56,6 +65,22 @@ export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: num
   for (let y = 0; y < MH; y++)
     for (let x = 0; x < MW; x++) {
       const t = grid[y * MW + x], px = x * T, py = y * T;
+      if (t === Tile.Water || (t === Tile.Wall && seaWall(x, y))) {
+        drawWater(g, px, py, r, waterBase, waterRipple);
+        // Foam and a dark quay lip on every edge that meets land
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          if (wet(x + dx, y + dy)) continue;
+          const ex = dx > 0 ? px + T - 5 : px, ey = dy > 0 ? py + T - 5 : py, ew = dx ? 5 : T, eh = dy ? 5 : T;
+          g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(ex, ey, ew, eh);
+          g.fillStyle = 'rgba(210,230,240,.16)';
+          g.fillRect(dx > 0 ? px + T - 7 : dx < 0 ? px + 5 : px, dy > 0 ? py + T - 7 : dy < 0 ? py + 5 : py, dx ? 2 : T, dy ? 2 : T);
+        }
+        continue;
+      }
+      if (t === Tile.Deck) {
+        drawDeck(g, px, py, x, y, theme.deck ?? '#4a3b2a');
+        continue;
+      }
       if (t === Tile.Wall) {
         g.fillStyle = theme.wall[0]; g.fillRect(px, py, T, T);
         g.strokeStyle = theme.wall[1]; g.lineWidth = 3;
@@ -85,17 +110,26 @@ export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: num
       }
     }
 
-  // Lane markings
+  // Lane markings, broken wherever the street is (water, a hall, a barricade)
   g.strokeStyle = theme.lane; g.lineWidth = 2; g.setLineDash([12, 14]);
-  for (let i = 0; i * CELL < MW; i++) {
+  const lane = (n: number, open: (k: number) => boolean, at: (k: number) => [number, number]) => {
+    g.beginPath();
+    for (let k = 1, s = -1; k <= n; k++) {
+      const ok = k < n && open(k);
+      if (ok && s < 0) s = k;
+      if (!ok && s >= 0) { g.moveTo(...at(s)); g.lineTo(...at(k)); s = -1; }
+    }
+    g.stroke();
+  };
+  for (let i = 0; i * CELL < MW && !dirt; i++) {
     const x = (i * CELL + 1) * T;
     if (x <= T) continue;
-    g.beginPath(); g.moveTo(x, T); g.lineTo(x, (MH - 1) * T); g.stroke();
+    lane(MH - 1, (y) => road(i * CELL, y) && road(i * CELL + 1, y), (y) => [x, y * T]);
   }
-  for (let j = 0; j * CELL < MH; j++) {
+  for (let j = 0; j * CELL < MH && !dirt; j++) {
     const y = (j * CELL + 1) * T;
     if (y <= T) continue;
-    g.beginPath(); g.moveTo(T, y); g.lineTo((MW - 1) * T, y); g.stroke();
+    lane(MW - 1, (x) => road(x, j * CELL) && road(x, j * CELL + 1), (x) => [x * T, y]);
   }
   g.setLineDash([]);
 
@@ -103,7 +137,7 @@ export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: num
   for (let j = 1; j * CELL < MH - 1; j++)
     for (let i = 1; i * CELL < MW - 1; i++) {
       const cx = i * CELL * T, cy = j * CELL * T;
-      if (r() < 0.55) {
+      if (r() < 0.55 && !dirt && road(i * CELL, j * CELL)) {
         g.fillStyle = theme.crosswalk;
         for (let s = 0; s < 6; s++) {
           g.fillRect(cx + 2 * T + 3, cy + 5 + s * 9.5, 12, 5); // east approach
@@ -116,7 +150,7 @@ export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: num
   const roadPoint = () => {
     for (let k = 0; k < 12; k++) {
       const x = rangeInt(r, 1, MW - 2), y = rangeInt(r, 1, MH - 2);
-      if (tile(x, y) === Tile.Ground && isRoad(x, y)) return { x: (x + r()) * T, y: (y + r()) * T };
+      if (road(x, y)) return { x: (x + r()) * T, y: (y + r()) * T };
     }
     return null;
   };
@@ -163,7 +197,7 @@ export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: num
   // Wrecked cars (decoration only, not solid); some still burning
   for (let k = 0; k < 30; k++) {
     const x = rangeInt(r, 1, MW - 2), y = rangeInt(r, 1, MH - 2);
-    if (tile(x, y) !== Tile.Ground || !isRoad(x, y)) continue;
+    if (!road(x, y)) continue;
     const cx = x * T + T / 2, cy = y * T + T / 2, tilt = range(r, -0.6, 0.6) + (r() < 0.5 ? Math.PI / 2 : 0);
     const burning = r() < 0.22;
     drawCar(g, cx, cy, tilt, burning ? '#1b1715' : theme.cars[k % theme.cars.length], burning);
@@ -179,6 +213,7 @@ export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: num
       for (const [lx, ly, sx, sy] of corners) {
         if (r() > 0.32) continue;
         if (lx < 2 * T || ly < 2 * T || lx > (MW - 2) * T || ly > (MH - 2) * T) continue;
+        if (tile(Math.floor(lx / T), Math.floor(ly / T)) !== Tile.Ground) continue;
         const hx = lx + sx * 14, hy = ly + sy * 14;
         g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc(lx + 3, ly + 3, 4, 0, 7); g.fill();
         g.strokeStyle = '#3c3f47'; g.lineWidth = 3; seg(g, lx, ly, hx, hy);
@@ -189,20 +224,44 @@ export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: num
       }
     }
 
+  // Rail lines, only on open street
+  for (const [x0, y0, x1, y1] of decor.rails) {
+    const wide = x1 - x0 > y1 - y0;
+    for (let k = wide ? x0 : y0; k <= (wide ? x1 : y1); k++) {
+      const [tx, ty] = wide ? [k, y0] : [x0, k];
+      if (!road(tx, ty) || !road(wide ? tx : tx + 1, wide ? ty + 1 : ty)) continue;
+      drawRail(g, tx, ty, wide);
+    }
+  }
+
+  // Fences and barricades, then the open checkpoints in them
+  for (let y = 1; y < MH - 1; y++)
+    for (let x = 1; x < MW - 1; x++) {
+      if (tile(x, y) !== Tile.Fence) continue;
+      const block = (tx: number, ty: number) => (tile(tx, ty) === Tile.Fence || isSolid(tile(tx, ty)) ? 1 : 0);
+      drawFence(g, x, y, block(x - 1, y) + block(x + 1, y) >= block(x, y - 1) + block(x, y + 1), theme.fence ?? '#8a9198');
+    }
+  for (const gate of decor.gates) drawGate(g, gate);
+
   // Shadows: a hard contact shadow plus a soft long one
   for (const [ox, a] of [[12, 0.22], [6, 0.38]] as const) {
     g.fillStyle = `rgba(0,0,0,${a})`;
     for (const o of roofs) g.fillRect(o.x * T + ox, o.y * T + ox, o.w * T, o.h * T);
   }
+  for (const [x, y] of decor.palms) {
+    g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc(x * T + T / 2 + 6, y * T + T / 2 + 6, 16, 0, 7); g.fill();
+  }
   for (const [x, y] of trees) {
     g.fillStyle = 'rgba(0,0,0,.4)';
     if (theme.props === 'trees') { g.beginPath(); g.arc(x * T + T / 2 + 6, y * T + T / 2 + 6, 16, 0, 7); g.fill(); }
+    else if (theme.props === 'barrels') { g.beginPath(); g.arc(x * T + T / 2 + 5, y * T + T / 2 + 5, 12, 0, 7); g.fill(); }
     else g.fillRect(x * T + 6, y * T + 6, T - 4, T - 4);
   }
 
   // Roofs: parapet, panels, AC units, skylights, water tanks
   const { hue, sat, acSat, base } = theme.roof;
   for (const o of roofs) {
+    if (o.tint !== undefined) { drawContainer(g, o.x * T, o.y * T, o.w * T, o.h * T, o.tint, o.s); continue; }
     const px = o.x * T, py = o.y * T, w = o.w * T, h = o.h * T, l = base + o.s * 7;
     g.fillStyle = `hsl(${hue} ${sat}% ${l + 6}%)`; g.fillRect(px, py, w, h);
     g.fillStyle = `hsl(${hue} ${sat}% ${l}%)`; g.fillRect(px + 4, py + 4, w - 8, h - 8);
@@ -231,11 +290,16 @@ export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: num
       g.strokeStyle = `hsl(${hue} ${acSat}% ${l + 4}%)`; g.lineWidth = 2; g.beginPath(); g.arc(tx, ty, 8, 0, 7); g.stroke();
     }
   }
-  for (const [x, y] of trees) theme.props === 'trees' ? drawTree(g, x, y, r) : drawCrates(g, x, y);
+  for (const [x, y] of trees) {
+    if (theme.props === 'trees') drawTree(g, x, y, r);
+    else if (theme.props === 'barrels') drawBarrels(g, x, y, r);
+    else drawCrates(g, x, y);
+  }
+  for (const [x, y] of decor.palms) drawTree(g, x, y, r);
+  for (const b of decor.boats) drawBoat(g, b.x * T, b.y * T, b.rot);
 
   const lx = (goal.i * CELL + 2) * T, ly = (goal.j * CELL + 2) * T, ls = 7 * T;
-  if (theme.compound === 'lab') drawLab(g, lx, ly, ls);
-  else drawTower(g, lx, ly, ls);
+  ({ lab: drawLab, tower: drawTower, hospital: drawHospital, dock: drawDock, bunker: drawBunker })[theme.compound](g, lx, ly, ls);
   // Floodlights on the compound corners
   for (const [fx, fy] of [[lx + 20, ly + 20], [lx + ls - 20, ly + 20], [lx + 20, ly + ls - 20], [lx + ls - 20, ly + ls - 20]])
     lights.push({ x: fx, y: fy, r: 130, rgb: theme.goalRgb, kind: 'lamp', seed: r() * 100 });
@@ -249,10 +313,11 @@ export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: num
   const col: Record<number, [number, number, number]> = {
     [Tile.Ground]: c.ground, [Tile.Building]: c.building, [Tile.Park]: c.park,
     [Tile.Tree]: c.prop, [Tile.Wall]: c.wall, [Tile.Compound]: c.compound,
+    [Tile.Water]: c.water ?? [14, 26, 40], [Tile.Deck]: c.deck ?? [74, 60, 42], [Tile.Fence]: c.fence ?? [120, 124, 130],
   };
   for (let i = 0; i < MW * MH; i++) {
     const t = grid[i], x = i % MW, y = (i / MW) | 0;
-    const px = t === Tile.Ground && isRoad(x, y) ? c.road : col[t];
+    const px = t === Tile.Wall && seaWall(x, y) ? col[Tile.Water] : t === Tile.Ground && isRoad(x, y) ? c.road : col[t];
     img.data.set([...px, 255], i * 4);
   }
   m.putImageData(img, 0, 0);
@@ -311,6 +376,58 @@ function drawCrates(g: Ctx, x: number, y: number) {
   g.fillStyle = 'rgba(255,230,190,.08)'; g.fillRect(px + 2, py + 2, T - 4, 3);
 }
 
+/** Toxic barrels, two or three to a tile. */
+function drawBarrels(g: Ctx, x: number, y: number, r: RNG) {
+  const n = r() < 0.5 ? 2 : 3;
+  for (let k = 0; k < n; k++) {
+    const bx = x * T + 9 + (k % 2) * 13 + (k === 2 ? 6 : 0), by = y * T + 10 + (k > 1 ? 12 : 0) + (k === 1 ? 2 : 0);
+    g.fillStyle = k % 2 ? '#6b5a24' : '#56602a'; g.beginPath(); g.arc(bx, by, 7, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1.5; g.beginPath(); g.arc(bx, by, 5, 0, 7); g.stroke();
+    g.fillStyle = '#d8c84a'; g.beginPath(); g.arc(bx, by, 1.8, 0, 7); g.fill();
+  }
+}
+
+/** Stage 3 hospital isolation yard: helipad with an H, red-cross roof marks, quarantine tape. */
+function drawHospital(g: Ctx, lx: number, ly: number, ls: number) {
+  const cx = lx + ls / 2, cy = ly + ls / 2;
+  g.fillStyle = '#26323a'; g.fillRect(lx + 12, ly + 12, ls - 24, ls - 24);
+  g.strokeStyle = '#d8c84a'; g.lineWidth = 5; g.setLineDash([14, 10]);
+  g.strokeRect(lx + 14, ly + 14, ls - 28, ls - 28); g.setLineDash([]);
+  g.strokeStyle = 'rgba(230,235,240,.55)'; g.lineWidth = 4;
+  g.beginPath(); g.arc(cx, cy, 58, 0, 7); g.stroke();
+  g.fillStyle = 'rgba(230,235,240,.6)';
+  g.fillRect(cx - 22, cy - 26, 9, 52); g.fillRect(cx + 13, cy - 26, 9, 52); g.fillRect(cx - 13, cy - 4, 26, 8);
+  g.fillStyle = 'rgba(200,50,45,.7)';
+  for (const [px, py] of [[lx + 34, ly + 34], [lx + ls - 34, ly + ls - 34]]) { g.fillRect(px - 9, py - 3, 18, 6); g.fillRect(px - 3, py - 9, 6, 18); }
+}
+
+/** Stage 4 east pier: plank decking, bollards, mooring ropes. The boat itself is the goal item. */
+function drawDock(g: Ctx, lx: number, ly: number, ls: number) {
+  g.fillStyle = '#3a3026'; g.fillRect(lx + 8, ly + 8, ls - 16, ls - 16);
+  g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1.5;
+  for (let y = ly + 8; y < ly + ls - 8; y += 12) seg(g, lx + 8, y, lx + ls - 8, y);
+  g.fillStyle = 'rgba(30,50,80,.55)'; g.fillRect(lx + ls / 2 - 46, ly + ls / 2 - 22, 92, 44); // water slip
+  g.strokeStyle = 'rgba(120,170,220,.25)'; g.lineWidth = 1.5;
+  for (let k = 0; k < 4; k++) seg(g, lx + ls / 2 - 40 + k * 22, ly + ls / 2 - 16 + k * 8, lx + ls / 2 - 26 + k * 22, ly + ls / 2 - 16 + k * 8);
+  g.fillStyle = '#1a1a1c';
+  for (const [bx, by] of [[lx + 26, ly + 26], [lx + ls - 26, ly + 26], [lx + 26, ly + ls - 26], [lx + ls - 26, ly + ls - 26]]) { g.beginPath(); g.arc(bx, by, 6, 0, 7); g.fill(); }
+  g.strokeStyle = '#b89a6a'; g.lineWidth = 2;
+  seg(g, lx + 26, ly + 26, lx + ls / 2 - 20, ly + ls / 2 - 10); seg(g, lx + ls - 26, ly + ls - 26, lx + ls / 2 + 20, ly + ls / 2 + 10);
+}
+
+/** Stage 5 core: blast-door ring around the synthesiser, cables, violet warning stripes. */
+function drawBunker(g: Ctx, lx: number, ly: number, ls: number) {
+  const cx = lx + ls / 2, cy = ly + ls / 2;
+  g.save(); g.beginPath(); g.rect(lx, ly, ls, ls); g.clip(); g.lineWidth = 8;
+  for (let k = -ls; k < ls * 2; k += 22) { g.strokeStyle = '#3a2d4a'; g.beginPath(); g.moveTo(lx + k, ly); g.lineTo(lx + k - ls, ly + ls); g.stroke(); }
+  g.restore();
+  g.fillStyle = '#231f2e'; g.fillRect(lx + 12, ly + 12, ls - 24, ls - 24);
+  g.strokeStyle = '#4a4060'; g.lineWidth = 10; g.beginPath(); g.arc(cx, cy, 62, 0, 7); g.stroke();
+  g.strokeStyle = 'rgba(200,140,255,.45)'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, 52, 0, 7); g.stroke();
+  g.strokeStyle = '#15131c'; g.lineWidth = 4;
+  for (let k = 0; k < 6; k++) { const a = (k * Math.PI) / 3; seg(g, cx + Math.cos(a) * 66, cy + Math.sin(a) * 66, cx + Math.cos(a) * 100, cy + Math.sin(a) * 100); }
+}
+
 /** Stage 1 lab: hazard-striped yard with a serum cross. */
 function drawLab(g: Ctx, lx: number, ly: number, ls: number) {
   g.save(); g.beginPath(); g.rect(lx, ly, ls, ls); g.clip(); g.lineWidth = 8;
@@ -349,4 +466,90 @@ function drawTower(g: Ctx, lx: number, ly: number, ls: number) {
   // Beacon
   g.fillStyle = 'rgba(255,90,70,.25)'; g.beginPath(); g.arc(cx, cy, 20, 0, 7); g.fill();
   g.fillStyle = '#ff5a46'; g.beginPath(); g.arc(cx, cy, 5, 0, 7); g.fill();
+}
+
+/** Open water: base colour plus a few short ripple strokes. */
+function drawWater(g: Ctx, px: number, py: number, r: RNG, base: string, ripple: string) {
+  g.fillStyle = base; g.fillRect(px, py, T, T);
+  g.strokeStyle = ripple; g.lineWidth = 1.2;
+  for (let k = 0; k < 2; k++) {
+    const x = px + range(r, 3, T - 12), y = py + range(r, 4, T - 4), w = range(r, 6, 12);
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y - 2.5, x + w, y); g.stroke();
+  }
+}
+
+/** Pier planking: boards across the pier, dark gaps, a post at every other tile. */
+function drawDeck(g: Ctx, px: number, py: number, x: number, y: number, wood: string) {
+  g.fillStyle = 'rgba(8,14,22,1)'; g.fillRect(px, py, T, T);
+  g.fillStyle = wood; g.fillRect(px, py + 1, T, T - 2);
+  g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 1;
+  for (let k = 4; k < T; k += 6) seg(g, px + k, py + 1, px + k, py + T - 1);
+  g.fillStyle = 'rgba(255,230,190,.05)'; g.fillRect(px, py + 1, T, 3);
+  if ((x + y) % 2 === 0) { g.fillStyle = '#231a12'; g.beginPath(); g.arc(px + 4, py + 4, 3, 0, 7); g.fill(); }
+}
+
+/** Two steel rails on timber sleepers along a 2-tile road. */
+function drawRail(g: Ctx, tx: number, ty: number, wide: boolean) {
+  g.save();
+  g.translate(wide ? tx * T : (tx + 1) * T, wide ? (ty + 1) * T : ty * T);
+  if (!wide) g.rotate(Math.PI / 2);
+  g.fillStyle = 'rgba(40,30,22,.85)';
+  for (let k = 3; k < T; k += 8) g.fillRect(k, -13, 4, 26);
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, -8, T, 2); g.fillRect(0, 7, T, 2);
+  g.fillStyle = '#7d7f84'; g.fillRect(0, -9, T, 2); g.fillRect(0, 6, T, 2);
+  g.restore();
+}
+
+/** Chain-link panel with posts; `across` = the panel runs east–west. */
+function drawFence(g: Ctx, x: number, y: number, across: boolean, steel: string) {
+  g.save();
+  g.translate(x * T + T / 2, y * T + T / 2);
+  if (!across) g.rotate(Math.PI / 2);
+  g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(-T / 2 + 4, 4, T, 7);
+  g.fillStyle = 'rgba(20,24,28,.55)'; g.fillRect(-T / 2, -7, T, 14);
+  g.strokeStyle = steel; g.globalAlpha = 0.55; g.lineWidth = 1;
+  for (let k = -T / 2; k < T / 2; k += 5) { seg(g, k, -7, k + 5, 7); seg(g, k + 5, -7, k, 7); }
+  g.globalAlpha = 1; g.lineWidth = 2.5; seg(g, -T / 2, -7, T / 2, -7);
+  g.fillStyle = '#d8c84a'; g.fillRect(-T / 2, -1, T, 3); // quarantine tape
+  g.fillStyle = '#2a2b2e'; for (let k = -T / 2 + 4; k < T / 2; k += 8) g.fillRect(k, -1, 4, 3);
+  g.fillStyle = steel; g.beginPath(); g.arc(-T / 2 + 1, -7, 3.5, 0, 7); g.fill();
+  g.restore();
+}
+
+/** Checkpoint: hazard-striped posts at either end of the gap and a raised boom. */
+function drawGate(g: Ctx, [x0, y0, x1, y1]: [number, number, number, number]) {
+  const across = x1 - x0 >= y1 - y0;
+  const ends: [number, number][] = across ? [[x0 * T - 2, (y0 + 0.5) * T], [(x1 + 1) * T + 2, (y0 + 0.5) * T]] : [[(x0 + 0.5) * T, y0 * T - 2], [(x0 + 0.5) * T, (y1 + 1) * T + 2]];
+  for (const [px, py] of ends) {
+    g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(px - 4, py - 4, 11, 11);
+    g.fillStyle = '#d8c84a'; g.fillRect(px - 5, py - 5, 10, 10);
+    g.fillStyle = '#26262a'; g.fillRect(px - 5, py - 1, 10, 3);
+  }
+  const [bx, by] = ends[0];
+  g.strokeStyle = '#c23b2e'; g.lineWidth = 3; g.setLineDash([6, 6]);
+  seg(g, bx, by, bx + (across ? 10 : 22), by - (across ? 22 : -10)); g.setLineDash([]);
+}
+
+/** Corrugated shipping container, seen from above. */
+function drawContainer(g: Ctx, px: number, py: number, w: number, h: number, hue: number, s: number) {
+  const l = 24 + s * 8;
+  g.fillStyle = `hsl(${hue} 38% ${l - 8}%)`; g.fillRect(px + 1, py + 1, w - 2, h - 2);
+  g.fillStyle = `hsl(${hue} 38% ${l}%)`; g.fillRect(px + 3, py + 3, w - 6, h - 6);
+  g.strokeStyle = `hsl(${hue} 36% ${l - 6}%)`; g.lineWidth = 1.5;
+  if (w > h) for (let k = px + 6; k < px + w - 4; k += 5) seg(g, k, py + 3, k, py + h - 3);
+  else for (let k = py + 6; k < py + h - 4; k += 5) seg(g, px + 3, k, px + w - 3, k);
+  g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(px + 3, py + 3, w - 6, 2);
+}
+
+/** A small moored boat: hull, cabin, wake-free (it isn't going anywhere). */
+function drawBoat(g: Ctx, x: number, y: number, rot: number) {
+  g.save(); g.translate(x, y); g.rotate(rot);
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(4, 4, 30, 11, 0, 0, 7); g.fill();
+  g.fillStyle = '#c9c4b6';
+  g.beginPath(); g.moveTo(-28, -9); g.lineTo(16, -9); g.quadraticCurveTo(32, 0, 16, 9); g.lineTo(-28, 9); g.closePath(); g.fill();
+  g.strokeStyle = '#6a3a26'; g.lineWidth = 2; g.stroke();
+  g.fillStyle = '#3a4a5e'; g.fillRect(-16, -6, 18, 12);
+  g.fillStyle = 'rgba(150,200,240,.35)'; g.fillRect(-2, -5, 3, 10);
+  g.strokeStyle = '#b89a6a'; g.lineWidth = 1.5; seg(g, 18, 0, 34, -10);
+  g.restore();
 }

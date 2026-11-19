@@ -18,6 +18,9 @@
       <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></symbol>
       <symbol id="i-page" viewBox="0 0 24 24"><path fill="currentColor" d="M6 2.5h8.5L19 7v14.5H6z"/><path fill="#0b0d12" opacity=".55" d="M8.5 10h8v1.4h-8zm0 3.2h8v1.4h-8zm0 3.2h6v1.4h-6z"/></symbol>
       <symbol id="i-fuse" viewBox="0 0 24 24"><path fill="currentColor" d="M8 3h8v3h-1v12h1v3H8v-3h1V6H8z"/><path fill="#0b0d12" opacity=".55" d="M11 8h2v8h-2z"/></symbol>
+      <symbol id="i-keycard" viewBox="0 0 24 24"><path fill="currentColor" d="M2.5 6h19v12h-19z"/><path fill="#0b0d12" opacity=".55" d="M2.5 6h19v3h-19zM5 12h5v3H5zm7 0h6v1.4h-6zm0 2.4h4v1.4h-4z"/></symbol>
+      <symbol id="i-canister" viewBox="0 0 24 24"><path fill="currentColor" d="M6 6.5h12V21H6zM13 3h3v3.5h-3z"/><path fill="#0b0d12" opacity=".55" d="M6 12.5h12v1.6H6z"/></symbol>
+      <symbol id="i-drive" viewBox="0 0 24 24"><path fill="currentColor" d="M3.5 7h17v10h-17z"/><path fill="#0b0d12" opacity=".55" d="M6 11h9v2H6zm11.5-2.5h1.5v7h-1.5z"/></symbol>
       <symbol id="i-sound" viewBox="0 0 24 24"><path fill="currentColor" d="M4 9h4l5-4.5v15L8 15H4z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12"/></symbol>
       <symbol id="i-music" viewBox="0 0 24 24"><path fill="currentColor" d="M9 17.5V5.5l11-2.5v12.2a3 3 0 11-2-2.8V6.6l-7 1.6v9.3a3 3 0 11-2-2.8z"/></symbol>
       <symbol id="i-off" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M4 4l16 16"/></symbol>
@@ -42,14 +45,16 @@
   <button id="pauseBtn" class="icon-btn" aria-label="Pause" title="Pause (P)"><svg><use href="#i-pause"/></svg></button>
   <div class="hud" id="weapon">
     <div class="ammo"><b id="ammo">90</b><span id="wname">Pistol</span></div>
+    <div class="sub" id="wsub" hidden></div>
     <div class="pips" id="pips" aria-label="Firepower"></div>
+    <div class="aim dashrow"><i id="dashPip"></i>Dash <kbd>Shift</kbd></div>
     <div class="aim" id="aimRow">Auto-aim <b id="aim">ON</b> <kbd>T</kbd></div>
   </div>
   <div class="hud" id="radio"></div>
   <div class="hud" id="obj"><span id="objT">Find page 1 of Dr. Okoro's journal</span><p class="hint" id="hintT"></p></div>
   <div class="hud" id="tut" hidden></div>
 
-  <div id="touch"><div id="stick"><div id="knob"></div></div><button id="fire" aria-label="Fire">FIRE</button></div>
+  <div id="touch"><div id="stick"><div id="knob"></div></div><button id="fire" aria-label="Fire">FIRE</button><button id="dashBtn" aria-label="Dash">DASH<i id="dashCdT"></i></button></div>
 
   <!-- Title screen -->
   <div class="screen" id="menu">
@@ -60,11 +65,12 @@
         <p class="tag">You've been bitten. Find the cure before you turn.</p>
       </div>
       <div class="menu-panel">
-        <div class="stages" id="stagePick" role="radiogroup" aria-label="Stage"></div>
+        <div class="stages" id="stagePick" role="group" aria-label="Stage"></div>
         <div class="seg" id="mode" role="radiogroup" aria-label="Difficulty"></div>
         <button class="btn play" id="startBtn" disabled>Play</button>
         <div class="menu-row">
           <button class="link" id="howBtn">How to play</button>
+          <span class="star-total" id="starTotal" title="Stars earned on every stage and difficulty"></span>
           <span class="spacer"></span>
           <button class="icon-btn toggle" id="musicBtn" aria-label="Music" title="Music"><svg><use href="#i-music"/></svg><svg class="off"><use href="#i-off"/></svg></button>
           <button class="icon-btn toggle" id="sfxBtn" aria-label="Sound effects" title="Sound effects"><svg><use href="#i-sound"/></svg><svg class="off"><use href="#i-off"/></svg></button>
@@ -82,22 +88,29 @@
         <div><kbd>WASD</kbd>Move (or arrows)</div>
         <div><kbd>Space</kbd>Shoot, or hold the mouse</div>
         <div><kbd>Mouse</kbd>Point at an enemy to target it</div>
+        <div><kbd>Shift</kbd>/<kbd>E</kbd>Dash (or right-click): dodge through attacks</div>
+        <div><kbd>Q</kbd>Swap pistol / special weapon</div>
         <div><kbd>T</kbd>Auto-aim on / off</div>
         <div><kbd>P</kbd>Pause</div>
-        <div><kbd>Touch</kbd>Left stick moves, FIRE shoots</div>
+        <div><kbd>Touch</kbd>Left stick moves, FIRE shoots, DASH dodges; tap your weapon to swap</div>
       </div>
       <ul class="tips">
         <li><b class="c-serum">Green vials</b> push your infection back. Journal pages and fuses do too.</li>
         <li><b class="c-blood">Red-headed Ash Crew</b> are armed. Every 2 you kill powers up your gun.</li>
-        <li><b class="c-amber">Out of ammo?</b> You swing a bat. Chain kills for a score multiplier.</li>
+        <li><b class="c-amber">Weapon crates</b> hold a shotgun, SMG, flamethrower or grenade launcher with limited ammo. Out of everything? You swing a bat.</li>
       </ul>
-      <p class="credits">Music: “EmptyCity” by yd and “Bio-Hazard” by Centurion_of_war (CC0, OpenGameArt).</p>
+      <p class="credits">Music: “EmptyCity” by yd, “Bio-Hazard” by Centurion_of_war and “The Plague” by Indieteur (CC0, OpenGameArt).</p>
       <button class="btn" id="howBack">Back</button>
     </div>
   </div>
 
   <div class="screen" id="end" hidden>
     <div class="card end-card">
+      <div class="finale" id="finale" hidden>
+        <span>Campaign complete</span>
+        <strong>Congratulations, survivor!</strong>
+        <p id="finaleP"></p>
+      </div>
       <div class="eyebrow" id="endEye">Signal lost</div>
       <h1 id="endH">You turned</h1>
       <p class="brief" id="endP"></p>
@@ -112,6 +125,8 @@
       </div>
     </div>
   </div>
+
+ <canvas id="confetti" hidden aria-hidden="true"></canvas>
 
   <div id="stageCard" class="stage-card" hidden aria-hidden="true"><span id="stageNum">Stage 1</span><strong id="stageName">Dead City</strong><em id="stageGoal"></em></div>
 

@@ -9,8 +9,11 @@ export const MH = 56;
 export const CELL = 9;
 export const TAU = Math.PI * 2;
 
-/** Tile ids. `Compound` is the stage's goal block (lab, tower base…); `Tree` is any solid prop on park tiles. */
-export const Tile = { Ground: 0, Building: 1, Park: 2, Tree: 3, Wall: 4, Compound: 5 } as const;
+/**
+ * Tile ids. `Compound` is the stage's goal block (lab, tower base…); `Tree` is any solid prop on park tiles.
+ * `Water` and `Fence` stop bodies but not bullets or sight; `Deck` is walkable pier planking.
+ */
+export const Tile = { Ground: 0, Building: 1, Park: 2, Tree: 3, Wall: 4, Compound: 5, Water: 6, Fence: 7, Deck: 8 } as const;
 export type TileId = (typeof Tile)[keyof typeof Tile];
 
 /** Display metres per tile (used in radio/arrow distances). */
@@ -45,20 +48,75 @@ export const FIREPOWER = {
 export const MAX_POWER = FIREPOWER.levels.length - 1;
 export const BAT = { cooldown: 0.42, swing: 0.18, range: 48, arc: 1.1, damage: 32 };
 
-export type EnemyKind = 'walker' | 'runner' | 'brute' | 'spitter' | 'scav' | 'kane' | 'abomination';
+/** Dodge-dash: a quick burst of speed with a short window where nothing can hurt you. */
+export const DASH = { speed: 900, time: 0.16, iframes: 0.26, cooldown: 1.1 };
+
+/**
+ * Special weapons, found in crates and dropped by Ash Crew. Limited ammo; when it runs out you are back
+ * on the pistol. `damage` is per bullet before the firepower multiplier (SPECIAL_POWER_MULT).
+ */
+export type WeaponId = 'shotgun' | 'smg' | 'flamer' | 'launcher';
+export interface WeaponDef {
+  name: string;
+  /** Rounds (or fuel) per pickup. */
+  ammo: number;
+  cooldown: number;
+  damage: number;
+  /** Bullets per trigger pull, the fan between them and random jitter per bullet. */
+  shots: number; fan: number; spread: number;
+  speed: number; life: number;
+  /** Extra knockback per hit (px), and how many enemies each bullet passes through. */
+  knock: number; pierce: number;
+  /** Screen recoil per shot. */
+  kick: number;
+}
+export const WEAPONS: Record<WeaponId, WeaponDef> = {
+  shotgun: { name: 'Shotgun', ammo: 16, cooldown: 0.55, damage: 22, shots: 7, fan: 0.09, spread: 0.05, speed: 720, life: 0.42, knock: 14, pierce: 0, kick: 7 },
+  smg: { name: 'SMG', ammo: 120, cooldown: 0.07, damage: 15, shots: 1, fan: 0, spread: 0.09, speed: 820, life: 0.6, knock: 0, pierce: 0, kick: 1.6 },
+  flamer: { name: 'Flamethrower', ammo: 100, cooldown: 0.05, damage: 9, shots: 1, fan: 0, spread: 0.18, speed: 330, life: 0.42, knock: 0, pierce: 4, kick: 0.6 },
+  launcher: { name: 'Launcher', ammo: 6, cooldown: 0.8, damage: 0, shots: 1, fan: 0, spread: 0, speed: 0, life: 0, knock: 0, pierce: 0, kick: 8 },
+};
+/**
+ * Short-range specials only fire when the auto-aim target is within this share of their reach;
+ * beyond it the pistol covers, so holding fire never wastes shells or fuel on distant targets.
+ */
+export const SHORT_RANGE: Partial<Record<WeaponId, number>> = { shotgun: 0.95, flamer: 0.95 };
+/**
+ * Special-weapon damage multiplier by firepower level. It tracks the pistol's own damage-per-second curve
+ * (FIREPOWER: about 1×, 1.3×, 2.8×, 5×, 7.8× from level 0 to 4) so a special stays roughly 1.2–1.5× the pistol
+ * at every level and is never a downgrade. Grenades scale by the square root, so bosses can't be one-shot.
+ */
+export const SPECIAL_POWER_MULT = [1, 1.3, 2.5, 4.2, 6];
+/** Grenades: lob range limit, flight time, blast radius and damage. Flamer drops a small fire pool every Nth flame. */
+export const GRENADE = { range: 380, flight: 0.55, radius: 92, damage: 140 };
+export const FLAMER = { poolEvery: 6, poolRadius: 34 };
+/** Weapon crates per map, and the chance an Ash Crew member drops a weapon instead of supplies. */
+export const WEAPON_DROPS = { crates: 3, ashCrewChance: 0.15 };
+
+export type EnemyKind =
+  | 'walker' | 'runner' | 'brute' | 'spitter' | 'bloater'
+  | 'scav' | 'torch'
+  | 'kane' | 'abomination' | 'patient0' | 'vex' | 'matriarch';
 export interface KindStats { hp: number; sp: number; r: number; dmg?: number; inf?: number }
 export const KIND: Record<EnemyKind, KindStats> = {
   walker: { hp: 40, sp: 52, r: 11, dmg: 11, inf: 4 },
   runner: { hp: 26, sp: 108, r: 10, dmg: 8, inf: 3 },
   brute: { hp: 170, sp: 38, r: 15, dmg: 22, inf: 7 },
   spitter: { hp: 34, sp: 46, r: 11, dmg: 6, inf: 3 },
+  bloater: { hp: 70, sp: 36, r: 15, dmg: 8, inf: 5 },
   scav: { hp: 60, sp: 72, r: 11 },
+  torch: { hp: 55, sp: 66, r: 11 },
   kane: { hp: 650, sp: 62, r: 17 },
   abomination: { hp: 1500, sp: 44, r: 26, dmg: 22, inf: 9 },
+  patient0: { hp: 1100, sp: 60, r: 19, dmg: 16, inf: 8 },
+  vex: { hp: 950, sp: 70, r: 16 },
+  matriarch: { hp: 2400, sp: 46, r: 28, dmg: 24, inf: 10 },
 };
-/** Armed humans (Ash Crew and Kane). */
-export const isHuman = (k: EnemyKind) => k === 'scav' || k === 'kane';
-export const isBoss = (k: EnemyKind) => k === 'kane' || k === 'abomination';
+/** Armed humans (Ash Crew, Kane, Vex). */
+export const isHuman = (k: EnemyKind) => k === 'scav' || k === 'torch' || k === 'kane' || k === 'vex';
+/** Rank-and-file Ash Crew: their kills power up the gun. */
+export const isAshCrew = (k: EnemyKind) => k === 'scav' || k === 'torch';
+export const isBoss = (k: EnemyKind) => k === 'kane' || k === 'abomination' || k === 'patient0' || k === 'vex' || k === 'matriarch';
 /** Infected: everything that isn't human, including the Abomination. */
 export const isZombie = (k: EnemyKind) => !isHuman(k);
 
@@ -89,6 +147,42 @@ export const ABOMINATION = {
   chargeDamage: 26, chargeInfection: 8,
   biteCd: 1.1,
   screamCd: [9, 12] as const, screamAdds: 5,
+};
+
+/** Bloater: slow, swollen; bursts into an acid cloud when killed or when it reaches you. */
+export const BLOATER = { burstRadius: 80, contactDamage: 8 };
+
+/** Ground hazards. Damage and infection are per second while you stand in them. */
+export const HAZARD = {
+  tick: 0.25,
+  acid: { life: 4.5, radius: 80, dps: 4, ips: 7, zombieDps: 0 },
+  fire: { life: 3.8, radius: 58, dps: 16, ips: 0, zombieDps: 45 },
+};
+
+/** Torch: Ash Crew who hang back and lob molotovs. */
+export const TORCH = { holdMax: 300, holdMin: 170, range: 360, cd: [3, 4.5] as const, scatter: 26 };
+export const MOLOTOV = { flight: 0.85 };
+
+/** Patient Zero, Stage 3 boss: acid novas, splits off a pack at 66 % and 33 % health. */
+export const PATIENT0 = {
+  alertRange: 360, windup: 0.6, novaCd: [5.5, 7.5] as const, novaShots: 10, novaRange: 420,
+  splitAt: [0.66, 0.33], splitRunners: 4, biteCd: 1,
+};
+
+/** Vex, Stage 4 boss: shotgun spreads, molotov volleys, and dashes once below half health. */
+export const VEX = {
+  alertRange: 380, holdMax: 300, holdMin: 160, fireRange: 420, fireCd: [1, 1.4] as const, pellets: 3, spread: 0.14, damage: 9,
+  volleyCd: [5, 7] as const, volley: 3, volleySpread: 70, lobRange: 380,
+  dashCd: [3.5, 5] as const, dashRange: 320, dashTime: 0.45, dashSpeed: 3.6, dashDamage: 16,
+};
+
+/** The Matriarch, Stage 5 boss: charges and broods; enraged below half health (faster, acid novas). */
+export const MATRIARCH = {
+  alertRange: 400,
+  windup: 0.75, chargeTime: 0.85, chargeSpeed: 4, chargeCd: [5, 7] as const, chargeMin: 90, chargeMax: 380,
+  chargeDamage: 28, chargeInfection: 10, biteCd: 1.1,
+  broodCd: [8, 11] as const, brood: 4,
+  phase2: 0.5, enrage: 1.25, phase2Cd: 0.7, novaCd: [5, 7] as const, novaShots: 12,
 };
 
 export const SPAWN = {

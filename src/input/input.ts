@@ -11,6 +11,9 @@ export class Input {
   touchMode = false;
   stick = { id: null as number | null, ox: 0, oy: 0, dx: 0, dy: 0 };
   fireHeld = false;
+  /** One-shot requests set by a key/button press and consumed by the next simulation step. */
+  dashQueued = false;
+  swapQueued = false;
 
   /** Movement vector, length ≤ 1. `len` is the raw (pre-normalised) magnitude. */
   move() {
@@ -28,6 +31,8 @@ export class Input {
     this.keys = {};
     this.mouse.down = false;
     this.fireHeld = false;
+    this.dashQueued = false;
+    this.swapQueued = false;
   }
 
   get firing() {

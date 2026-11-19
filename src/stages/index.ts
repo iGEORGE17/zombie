@@ -1,12 +1,15 @@
 import { CELL, T } from '../config';
 import { DEAD_CITY } from './dead-city';
+import { HARBOR_DOCKS } from './harbor-docks';
+import { OKORO_LAB } from './okoro-lab';
+import { QUARANTINE_WARD } from './quarantine-ward';
 import { RADIO_TOWER } from './radio-tower';
 import type { StageDef, StageId } from './types';
 
 export type { StageDef, StageId, Theme } from './types';
 
 /** Campaign order. Add a stage by writing its StageDef and appending it here. */
-export const STAGES: StageDef[] = [DEAD_CITY, RADIO_TOWER];
+export const STAGES: StageDef[] = [DEAD_CITY, RADIO_TOWER, QUARANTINE_WARD, HARBOR_DOCKS, OKORO_LAB];
 
 export const stageById = (id: StageId) => STAGES.find((s) => s.id === id) ?? STAGES[0];
 export const nextStage = (s: StageDef): StageDef | null => STAGES[STAGES.indexOf(s) + 1] ?? null;

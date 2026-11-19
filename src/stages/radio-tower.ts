@@ -13,6 +13,7 @@ export const RADIO_TOWER: StageDef = {
   seed: 31415926,
   par: 165,
   // Industrial: few open yards, big undivided warehouses.
+  layout: 'ironworks',
   city: { parkChance: 0.12, alleyChance: 0.25 },
   goal: { i: 1, j: 4 },
   start: { x: 55, y: 10 },
@@ -46,10 +47,11 @@ export const RADIO_TOWER: StageDef = {
     { cell: [6, 4], text: "Petra's fuse. Her note says the junction box is at the base of the mast, south-west yard. Something has been nesting there since the outbreak." },
     { cell: [3, 5], text: "Sam's fuse. He never made it to the tower. Three fuses: enough to put the formula on every frequency." },
   ],
+  weapons: ['shotgun', 'smg', 'launcher'],
   campBase: 2,
   goalItem: { style: 'console' },
   boss: { kind: 'abomination', name: 'the Abomination', guards: [] },
-  spawn: { spitterChance: 0.18, spitterAfter: 15 },
+  spawn: { extras: [{ kind: 'spitter', chance: 0.18, after: 15 }] },
   story: {
     intro: 'Ironworks District. The radio tower is dead and its relay fuses are scattered across the yards. Fuse one is in the marked zone. Move.',
     pieceLabel: (n, total) => `Relay fuse ${n}/${total}`,
