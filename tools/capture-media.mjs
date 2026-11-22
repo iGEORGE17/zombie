@@ -5,7 +5,7 @@
  *   videos  - preview-landscape-1920x1080.mp4, preview-portrait-1080x1620.mp4 (18 s, no audio,
  *             opening on the static cover, then autopilot gameplay)
  *
- * Usage: npm run media [-- covers|videos]
+ * Usage: npm run media [-- covers|videos [landscape|portrait]]
  * Needs Google Chrome (set CHROME_PATH if not in the default macOS location) and ffmpeg for videos.
  */
 import { spawn, execFileSync } from 'node:child_process';
@@ -18,6 +18,8 @@ const OUT = 'store';
 const CHROME = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const PORT = 9334;
 const only = process.argv[2];
+/** Optional: record just one video, e.g. `npm run media -- videos portrait`. */
+const pick = process.argv[3];
 
 const COVERS = [
   { name: 'cover-landscape-1920x1080', w: 960, h: 540, dsf: 2, z: 1.7 },
@@ -50,7 +52,13 @@ ws.addEventListener('message', (ev) => {
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
   if (m.method === 'Runtime.exceptionThrown') console.error('page error:', m.params.exceptionDetails.exception?.description);
 });
-const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+/** CDP call with a time limit, so a hung page fails loudly instead of stalling the run forever. */
+const send = (method, params = {}, timeoutMs = 30000) => new Promise((resolve, reject) => {
+  const i = ++id;
+  const timer = setTimeout(() => { pending.delete(i); reject(new Error(`CDP ${method} timed out after ${timeoutMs / 1000}s`)); }, timeoutMs);
+  pending.set(i, (m) => { clearTimeout(timer); resolve(m); });
+  ws.send(JSON.stringify({ id: i, method, params }));
+});
 const evalJS = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.result?.value;
 const waitFor = async (expr) => { for (let i = 0; i < 120; i++) { if (await evalJS(expr)) return; await sleep(250); } throw new Error(`timeout: ${expr}`); };
 const shot = async (format = 'png', quality) => Buffer.from((await send('Page.captureScreenshot', { format, quality, captureBeyondViewport: false })).result.data, 'base64');
@@ -70,7 +78,10 @@ try {
     }
   }
   if (only !== 'covers') {
-    for (const v of VIDEOS) {
+    for (const v of VIDEOS.filter((x) => !pick || x.name.includes(pick))) {
+      // Start each recording from a blank page so the previous run's page can't block the next load.
+      await send('Page.navigate', { url: 'about:blank' });
+      await sleep(500);
       const frames = mkdtempSync(join(tmpdir(), 'ar-frames-'));
       await viewport(v);
       await send('Page.navigate', { url: `${BASE}/?autopilot` });
