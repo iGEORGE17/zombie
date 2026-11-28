@@ -238,6 +238,8 @@ function frame(now: number) {
   if (manualClock) return;
   const real = Math.min(0.05, (now - last) / 1000);
   last = now;
+  // Mobile browsers can fire `resize` before the rotated size settles; catch any size the event missed.
+  if (innerWidth !== view.w || innerHeight !== view.h) view = measureView(canvas);
   step(real);
   if (now - lastHud > 100) {
     if (state === 'play') hud.update(game, input);

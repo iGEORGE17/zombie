@@ -235,7 +235,8 @@ body.touch .aim{display:none}
 #fire{position:fixed;right:calc(28px + var(--sar));bottom:calc(36px + var(--sab));width:96px;height:96px;border-radius:50%;
   border:2px solid var(--blood);background:rgba(226,72,61,.3);color:var(--ink);font-family:var(--display);font-size:20px;touch-action:none}
 body.touch #weapon{bottom:calc(146px + var(--sab));right:calc(22px + var(--sar))}
-body.touch #obj{max-width:min(380px,calc(100vw - 470px));bottom:calc(8px + var(--sab));padding:5px 10px;font-size:11px}
+/* Landscape touch: a slim strip along the bottom edge, between the stick and the DASH button. */
+body.touch #obj{max-width:min(420px,calc(100vw - 430px - var(--sal) - var(--sar)));min-width:0;bottom:calc(6px + var(--sab));padding:4px 10px;font-size:11px;background:rgba(10,12,18,.62)}
 body.touch #radio .msg:not(:last-child){display:none}
 
 /* ---------- Small / short frames (CrazyGames iframes go down to 800x450) ---------- */
@@ -265,18 +266,49 @@ body.touch #radio .msg:not(:last-child){display:none}
 @media (max-height:480px){
   .logo .tag{display:none}
   #vitals{gap:5px}
-  #obj .hint{display:none}
+  /* Short screens: only survival warnings show, and they take the objective's line while they last. */
+  #obj .hint:not(.urgent){display:none}
+  #obj:has(.hint.urgent) #objT{display:none}
+  #obj .hint{margin:0}
 }
-/* Portrait phones: stack the title */
-@media (max-width:700px){
+/* Very short landscape (small phones, or a browser toolbar eating height): the pause button moves beside
+   the minimap so it can't end up under the ammo readout. */
+@media (max-height:360px) and (orientation:landscape){
+  #mm{width:110px;height:86px}
+  #pauseBtn{top:calc(10px + var(--sat));right:calc(138px + var(--sar))}
+  #vitals{width:140px}
+  #score{font-size:22px}
+  /* Touch controls a size down, which also widens the objective strip between them. */
+  #stick{width:100px;height:100px;left:calc(20px + var(--sal));bottom:calc(20px + var(--sab))}
+  #knob{left:25px;top:25px}
+  #fire{width:80px;height:80px;right:calc(20px + var(--sar));bottom:calc(24px + var(--sab));font-size:17px}
+  #dashBtn{width:56px;height:56px;right:calc(110px + var(--sar));bottom:calc(18px + var(--sab));font-size:13px}
+  body.touch #weapon{bottom:calc(114px + var(--sab));right:calc(16px + var(--sar))}
+  body.touch #obj{max-width:calc(100vw - 350px - var(--sal) - var(--sar))}
+}
+/* Portrait phones: stack the title. In play, the score and objective run down the left under the vitals,
+   so nothing sits over the player or between the touch controls. (Landscape phones narrower than 700px
+   keep the landscape layout above.) */
+@media (max-width:700px) and (orientation:portrait){
   .menu-grid{grid-template-columns:1fr;gap:18px;align-content:center}
   .logo{text-align:center}.logo .tag{margin-inline:auto}
-  #obj{max-width:calc(100vw - 32px);min-width:0;bottom:calc(170px + var(--sab))}
-  body.touch #obj{bottom:calc(170px + var(--sab));max-width:calc(100vw - 32px)}
   #radio{display:none}
   #mm{width:110px;height:86px}
   #pauseBtn{top:calc(124px + var(--sat))}
-  #vitals{width:150px}
+  #vitals{width:min(150px,calc(100vw - 170px))}
+  #topc{left:calc(12px + var(--sal));top:calc(58px + var(--sat));transform:none;justify-items:start;text-align:left}
+  .score-row{flex-wrap:wrap;gap:2px 6px;max-width:calc(100vw - 170px - var(--sal) - var(--sar))}
+  #score{font-size:20px}
+  #streak{font-size:11px;padding:1px 5px}
+  #bossBar{width:calc(100vw - 170px - var(--sal) - var(--sar))}
+  #obj,body.touch #obj{top:calc(106px + var(--sat));bottom:auto;left:calc(12px + var(--sal));transform:none;
+    max-width:calc(100vw - 170px - var(--sal) - var(--sar));min-width:0;padding:4px 8px;font-size:11px;text-align:left;
+    border-top-width:1px;border-left:2px solid var(--amber);background:rgba(10,12,18,.62)}
+  body:has(#bossBar:not([hidden])) #obj{top:calc(150px + var(--sat))}
+  #obj .hint{font-size:10.5px}
+  #obj .hint:not(.urgent){display:none}
+  #obj:has(.hint.urgent) #objT{display:none}
+  #obj .hint{margin:0}
   #tut{top:56%;flex-direction:column;gap:6px;align-items:center}
 }
 @media (prefers-reduced-motion:reduce){.fill,.msg,#fade{transition:none}.screen,.msg,#score.bump,.stars .st.on svg{animation:none}}

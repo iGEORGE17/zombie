@@ -42,7 +42,9 @@ export function drawZoneArrow(ctx: Ctx, g: Game, view: View, px: number, py: num
   const reach = Math.min(Math.abs((vw / 2 - m) / Math.cos(a)), Math.abs((vh / 2 - m - 40) / Math.sin(a)));
   // Keep clear of the objective + hint panel along the bottom edge.
   const bottom = Math.min(vh - m, vh - 140);
-  const cx = clamp(px + Math.cos(a) * reach, m, vw - m), cy = clamp(py + Math.sin(a) * reach, m, Math.max(m, bottom));
+  // Portrait phones stack the score and objective down the top-left; keep the arrow below them.
+  const top = vh > vw ? Math.min(190, vh / 3) : m;
+  const cx = clamp(px + Math.cos(a) * reach, m, vw - m), cy = clamp(py + Math.sin(a) * reach, top, Math.max(top, bottom));
 
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(a);
   ctx.fillStyle = '#ffb547';
