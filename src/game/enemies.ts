@@ -1,8 +1,9 @@
 import {
-  ABOMINATION, BLOATER, type Difficulty, type EnemyKind, KANE, KIND, MATRIARCH, PATIENT0, SCAV, SIGHT_RANGE, SPITTER, T, TAU,
+  ABOMINATION, BLOATER, CREW, type Difficulty, type EnemyKind, KANE, KIND, MATRIARCH, PATIENT0, SCAV, SIGHT_RANGE, SPITTER, T, TAU,
   TORCH, VEX, ZOMBIE, isBoss, isHuman,
 } from '../config';
 import { type RNG, range } from '../core/rng';
+import { crewSteer, leadShot, leadThrow, newMind, updateSquad } from '../ai/crew';
 import { acidShot, burstBloater, enemyShot, hurtPlayer, lobMolotov } from './combat';
 import { burst, shake } from './fx';
 import type { Enemy, Game } from './types';
@@ -15,18 +16,21 @@ export function mkEnemy(r: RNG, diff: Difficulty, kind: EnemyKind, x: number, y:
     cd: range(r, 0, 1), hit: 0, ang: 0, alert: false, wob,
     charge: 0, chargeCd: 4, windup: 0, lockAng: 0, screamCd: 6, novaCd: 4, phase: 0, dead: false,
     // Clothing tint comes from the wobble seed, so it costs no extra draw from the run RNG.
-    step: wob, tint: Math.floor(wob * 997) % 16, flash: 0,
+    step: wob, tint: Math.floor(wob * 997) % 16, flash: 0, crew: newMind(wob),
   };
 }
 
-/** Heading (or null to stand still) and speed for this frame. */
-type Steer = { ang: number | null; sp: number };
+/**
+ * Heading (or null to stand still) and speed for this frame. `rush`: an Ash Crew member running to
+ * cover or round a flank, so its shots go wide (or it holds fire while running for cover).
+ */
+export type Steer = { ang: number | null; sp: number; rush?: 'cover' | 'flank' };
 /** Shared per-enemy frame context. */
-type Ctx = { dx: number; dy: number; d: number; see: boolean; dt: number };
+export type Ctx = { dx: number; dy: number; d: number; see: boolean; dt: number };
 
 const chase = (g: Game, e: Enemy, { dx, dy, see }: Ctx) => (see ? Math.atan2(dy, dx) : g.flow.dir(e.x, e.y));
 
-/** Ranged human footwork: close in, back off when crowded, strafe at mid range. */
+/** Vex's footwork: close in, back off when crowded, strafe at mid range. (The Ash Crew use src/ai/crew.ts.) */
 function holdRange(g: Game, e: Enemy, { dx, dy, d, see }: Ctx, holdMin: number, holdMax: number): Steer {
   if (!see || d > holdMax) return { ang: see ? Math.atan2(dy, dx) : g.flow.dir(e.x, e.y), sp: e.sp };
   if (d < holdMin) return { ang: Math.atan2(-dy, -dx), sp: e.sp };
@@ -42,22 +46,24 @@ function bite(g: Game, e: Enemy, d: number, cooldown: number) {
   }
 }
 
+/** Ash Crew gunman: squad tactics from crew.ts, and shots led toward where you're walking. */
 function scav(g: Game, e: Enemy, c: Ctx): Steer {
-  const s = holdRange(g, e, c, SCAV.holdMin, SCAV.holdMax);
-  if (c.see && c.d < SCAV.fireRange && e.cd <= 0) {
+  const s = crewSteer(g, e, c, SCAV.holdMin, SCAV.holdMax, SCAV.strafeSpeed);
+  if (c.see && c.d < SCAV.fireRange && e.cd <= 0 && s.rush !== 'cover') {
     e.cd = range(g.rng, ...SCAV.fireCd) * g.diff.enemyFireDelay;
-    enemyShot(g, e, Math.atan2(c.dy, c.dx) + range(g.rng, -SCAV.spread, SCAV.spread), SCAV.damage);
+    const spread = SCAV.spread * (s.rush === 'flank' ? CREW.rushSpread : 1);
+    enemyShot(g, e, leadShot(g, e) + range(g.rng, -spread, spread), SCAV.damage);
   }
   return s;
 }
 
-/** Torch: Ash Crew who keep their distance and lob molotovs near you. */
+/** Torch: Ash Crew who keep their distance and lob molotovs where you are heading. */
 function torch(g: Game, e: Enemy, c: Ctx): Steer {
-  const s = holdRange(g, e, c, TORCH.holdMin, TORCH.holdMax);
-  if (c.see && c.d < TORCH.range && e.cd <= 0) {
+  const s = crewSteer(g, e, c, TORCH.holdMin, TORCH.holdMax, SCAV.strafeSpeed);
+  if (c.see && c.d < TORCH.range && e.cd <= 0 && !s.rush) {
     e.cd = range(g.rng, ...TORCH.cd) * g.diff.enemyFireDelay;
-    const a = range(g.rng, 0, TAU), off = range(g.rng, 0, TORCH.scatter);
-    lobMolotov(g, e, g.p.x + Math.cos(a) * off, g.p.y + Math.sin(a) * off);
+    const a = range(g.rng, 0, TAU), off = range(g.rng, 0, TORCH.scatter), q = leadThrow(g);
+    lobMolotov(g, e, q.x + Math.cos(a) * off, q.y + Math.sin(a) * off);
   }
   return s;
 }
@@ -341,6 +347,7 @@ const AI: Partial<Record<EnemyKind, (g: Game, e: Enemy, c: Ctx) => Steer>> = {
 
 export function updateEnemies(g: Game, dt: number) {
   const p = g.p;
+  updateSquad(g, dt);
   for (const e of g.enemies) {
     if (e.dead) continue;
     e.cd -= dt; e.hit = Math.max(0, e.hit - dt); e.wob += dt * 6;

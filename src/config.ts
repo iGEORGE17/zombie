@@ -133,6 +133,24 @@ export const KANE = {
   chargeDamage: 18, volleyCd: 1.35, volley: 5, volleyStep: 0.16, damage: 11,
 };
 export const ENEMY_BULLET = { speed: 400, life: 1.3 };
+/** Ash Crew footsoldiers (scav, torch) that think as a squad. Bosses don't use this. */
+export const isCrew = (k: EnemyKind) => k === 'scav' || k === 'torch';
+/**
+ * Ash Crew tactics (src/ai/crew.ts). Times in seconds, distances in px.
+ * searchTime: how long they check your last-seen spot before hunting you down again.
+ * cover*: after taking a hit they duck out of your sight for coverTime, at most once per coverCd.
+ * strafeFlip: seconds between strafe-direction changes (also flips on hitting a wall).
+ * callRadius: a crew member who spots you or gets shot alerts the rest within this range.
+ * flankAngle: flankers circle this far (radians) around you from the squad's holder.
+ * roleInterval: how often the squad re-picks holder and flankers.
+ * barkCd: per-enemy gap between callouts; barkGap: minimum gap between any two callouts.
+ * rushSpread: spread multiplier for shots fired while running a flank (none are fired running for cover).
+ */
+export const CREW = {
+  searchTime: 4, coverTime: [1.2, 2] as const, coverCd: 5, coverRadius: 4, coverHp: 0.75,
+  strafeFlip: [1.5, 3] as const, callRadius: 8 * T, flankAngle: 1.35, roleInterval: 1,
+  barkCd: 6, barkGap: 1.6, rushSpread: 3,
+};
 
 /** Spitter: hangs back and lobs slow acid that raises infection. */
 export const SPITTER = {
@@ -223,6 +241,14 @@ export interface Difficulty {
   enemyFireDelay: number;
   /** Multiplier on enemy bullet speed (lower = easier to dodge). */
   enemyBulletSpeed: number;
+  /** How much of your movement the Ash Crew lead their shots by (0 = aim where you are, 1 = perfect lead). */
+  aiLead: number;
+  /** Whether the Ash Crew split up to flank you. */
+  aiFlank: boolean;
+  /** Multiplier on the Ash Crew's cover cooldown (higher = they duck less often). */
+  aiCoverCd: number;
+  /** Seconds an Ash Crew member needs after spotting you (or you reappearing) before firing. */
+  aiReact: number;
   /** Multiplier on time between horde spawns (higher = slower). */
   spawnInterval: number;
   /** Multiplier on the horde size cap. */
@@ -247,6 +273,10 @@ export const DIFFICULTY: Record<DifficultyId, Difficulty> = {
     enemyDamage: 0.65,
     enemyFireDelay: 1.5,
     enemyBulletSpeed: 0.75,
+    aiLead: 0.25,
+    aiFlank: false,
+    aiCoverCd: 1.6,
+    aiReact: 0.5,
     spawnInterval: 1.6,
     spawnCap: 0.6,
     runnerAfter: 90,
@@ -265,6 +295,10 @@ export const DIFFICULTY: Record<DifficultyId, Difficulty> = {
     enemyDamage: 1,
     enemyFireDelay: 1,
     enemyBulletSpeed: 1,
+    aiLead: 0.5,
+    aiFlank: true,
+    aiCoverCd: 1,
+    aiReact: 0.45,
     spawnInterval: 1,
     spawnCap: 1,
     runnerAfter: 40,

@@ -66,7 +66,15 @@ export function updatePlayer(g: Game, input: Input, dt: number) {
     p.dashT -= dt;
     g.world.move(p, Math.cos(p.dashAng) * DASH.speed * dt, Math.sin(p.dashAng) * DASH.speed * dt);
     g.ghosts.push({ x: p.x, y: p.y, ang: p.ang, life: 0.22 });
-  } else g.world.move(p, mv.x * PLAYER.speed * dt, mv.y * PLAYER.speed * dt);
+  } else {
+    g.world.move(p, mv.x * PLAYER.speed * dt, mv.y * PLAYER.speed * dt);
+    // Walking velocity only: a dash breaks the pattern the Ash Crew are leading.
+    if (dt > 0) {
+      const k = 1 - Math.exp(-dt * 10);
+      p.vx += ((p.x - ox) / dt - p.vx) * k;
+      p.vy += ((p.y - oy) / dt - p.vy) * k;
+    }
+  }
   p.step += Math.hypot(p.x - ox, p.y - oy) * 0.11;
 
   if (input.swapQueued) {

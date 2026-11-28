@@ -27,6 +27,8 @@ export interface Player {
   useSpecial: boolean;
   /** Counts flamer shots, to drop a fire pool every few. */
   flameN: number;
+  /** Smoothed walking velocity (px/s); not updated mid-dash. Ash Crew lead their shots with it. */
+  vx: number; vy: number;
 }
 
 export interface Enemy {
@@ -47,6 +49,24 @@ export interface Enemy {
   step: number;
   tint: number;
   flash: number;
+  /** Ash Crew brain (src/ai/crew.ts); unused by other kinds. */
+  crew: CrewMind;
+}
+
+/** What an Ash Crew member knows and intends. */
+export interface CrewMind {
+  /** Where they last saw you, and seconds since they lost sight (-1: never seen). */
+  seenX: number; seenY: number; lostT: number;
+  /** Strafe side (±1) and time until it next flips. */
+  strafe: number; strafeT: number;
+  /** Time left in cover (0: not in cover), its tile, and the cooldown before ducking again. */
+  coverT: number; coverX: number; coverY: number; coverCd: number;
+  /** Squad role: 0 holds range, ±1 flanks to that side. */
+  role: number;
+  /** Seconds until this one may call out again. */
+  barkCd: number;
+  /** Has already raised the alarm to the squad (or heard it from them). */
+  rallied: boolean;
 }
 
 export interface Bullet {
@@ -177,6 +197,9 @@ export interface Game {
 
   spawnT: number;
   flowT: number;
+  /** Ash Crew squad timers: next role reassignment, and the gap before any crew member may call out again. */
+  crewT: number;
+  barkT: number;
   shake: number;
   over: boolean;
 }

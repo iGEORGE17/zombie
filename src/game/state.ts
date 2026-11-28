@@ -29,12 +29,12 @@ export function newGame(level: Level, hooks: Hooks, { diff = DIFFICULTY.standard
     p: {
       x: start.x, y: start.y, r: PLAYER.radius, hp: PLAYER.hp, inf: 0, ammo: diff.startAmmo,
       cd: 0, ang: 0, hurt: 0, swing: 0, target: null, power: 0, scavKills: 0, step: 0, flash: 0, inHazard: false,
-      dashT: 0, dashCd: 0, iframes: 0, dashAng: 0, special: null, useSpecial: false, flameN: 0,
+      dashT: 0, dashCd: 0, iframes: 0, dashAng: 0, special: null, useSpecial: false, flameN: 0, vx: 0, vy: 0,
     },
     enemies: [], bullets: [], items: [], fx: [], decals: [], popups: [], corpses: [], casings: [], flashes: [], hazards: [], hazardT: 0, ghosts: [], events: [], boss,
     pieces: 0, piecePos: [], kills: 0, zone: null, goal: '',
     score: 0, streak: 0, streakT: 0, bestStreak: 0,
-    spawnT: SPAWN.initialDelay, flowT: 0, shake: 0, over: false,
+    spawnT: SPAWN.initialDelay, flowT: 0, crewT: 0, barkT: 0, shake: 0, over: false,
   };
 
   g.piecePos = stage.pieces.map((pc) => world.walkableTileIn(rng, ...pieceArea(pc.cell)));
