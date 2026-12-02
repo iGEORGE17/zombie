@@ -8,6 +8,7 @@ import { music } from './audio/music';
 import { play, setRain } from './audio/sfx';
 import { DIFFICULTY, MH, MW, T, isBoss } from './config';
 import { $ } from './core/dom';
+import { safely } from './core/guard';
 import { reducedMotion } from './core/env';
 import { runResult } from './game/score';
 import { newGame } from './game/state';
@@ -208,22 +209,25 @@ let manualClock = false;
 
 /** Presentation for this frame's simulation events: sound, hit-stop. */
 function present(real: number) {
-  soundFrame(game, real);
-  for (const e of game.events) {
-    if (e.type === 'kill') hitStop = Math.max(hitStop, isBoss(e.kind) ? 0.4 : 0.035);
-    if (e.type === 'phase' || e.type === 'split') hitStop = Math.max(hitStop, 0.2);
+  try {
+    soundFrame(game, real);
+    for (const e of game.events) {
+      if (e.type === 'kill') hitStop = Math.max(hitStop, isBoss(e.kind) ? 0.4 : 0.035);
+      if (e.type === 'phase' || e.type === 'split') hitStop = Math.max(hitStop, 0.2);
+    }
+    const b = game.boss;
+    music.setLevel(b.alert && !b.dead ? 1 : 0.72);
+  } finally {
+    game.events.length = 0; // never let the queue grow if a sound throws
   }
-  game.events.length = 0;
-  const b = game.boss;
-  music.setLevel(b.alert && !b.dead ? 1 : 0.72);
 }
 
 function step(real: number) {
   hitStop = Math.max(0, hitStop - real);
   const dt = hitStop > 0 && !reducedMotion ? real * 0.08 : real;
   if (state === 'play') {
-    update(game, input, dt);
-    present(real);
+    safely('update', () => update(game, input, dt));
+    safely('present', () => present(real));
   } else if (state === 'menu') {
     menuT += real;
     game.t += real; // lights flicker and items bob behind the menu
@@ -231,22 +235,23 @@ function step(real: number) {
   view.dt = real;
   view.attract = state === 'menu';
   view.focus = state === 'menu' ? attractFocus(menuT) : undefined;
-  render(ctx, mctx, game, view);
+  safely('render', () => render(ctx, mctx, game, view));
 }
 
 function frame(now: number) {
   if (manualClock) return;
+  // Schedule first: whatever goes wrong below, the game keeps running.
+  requestAnimationFrame(frame);
   const real = Math.min(0.05, (now - last) / 1000);
   last = now;
   // Mobile browsers can fire `resize` before the rotated size settles; catch any size the event missed.
   if (innerWidth !== view.w || innerHeight !== view.h) view = measureView(canvas);
-  step(real);
+  safely('step', () => step(real));
   if (now - lastHud > 100) {
-    if (state === 'play') hud.update(game, input);
-    radio.tick(now);
     lastHud = now;
+    if (state === 'play') safely('hud', () => hud.update(game, input));
+    safely('radio', () => radio.tick(now));
   }
-  requestAnimationFrame(frame);
 }
 
 function markTouch(on: boolean) {

@@ -3,6 +3,7 @@
  * `play(name, at?)` places a sound in the world relative to the listener (the player):
  * quieter with distance, panned left/right, culled when far away.
  */
+import { safely } from '../core/guard';
 import { engine } from './engine';
 
 export type SfxName =
@@ -33,6 +34,10 @@ const listener = { x: 0, y: 0 };
 let rain: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
 /** Rain ambience: a filtered noise loop under everything while a rain stage is live. */
 export function setRain(on: boolean) {
+  safely('rain', () => rainNow(on));
+}
+
+function rainNow(on: boolean) {
   const ctx = engine.ctx;
   if (!ctx) { if (on) engine.onReady(() => setRain(true)); return; }
   if (on === !!rain) return;
@@ -81,7 +86,9 @@ export function play(name: SfxName, o: Opts = {}) {
   voices = voices.filter((end) => end > t);
   if (mine.length >= cap || voices.length >= MAX_VOICES) return;
 
-  const dur = SOUNDS[name](new Voice(ctx, t, vol, pan), o);
+  // Sound is decoration: a voice that fails to build (old WebAudio, odd values) is skipped, never fatal.
+  let dur = 0;
+  if (!safely(`sfx ${name}`, () => { dur = SOUNDS[name](new Voice(ctx, t, vol, pan), o); })) return;
   lastPlay.set(name, t);
   mine.push(t + dur); active.set(name, mine);
   voices.push(t + dur);

@@ -8,6 +8,7 @@
 import menuUrl from '../assets/audio/menu-emptycity.mp3';
 import runUrl from '../assets/audio/run-biohazard.mp3';
 import run2Url from '../assets/audio/run2-plague.mp3';
+import { safely } from '../core/guard';
 import { engine } from './engine';
 
 export type Track = 'menu' | 'run' | 'run2';
@@ -85,15 +86,16 @@ function stopCurrent() {
   current = null;
 }
 
+/** The public calls below never throw: music is decoration and must not take the game down. */
 export const music = {
   /** Switch tracks (null for silence). Safe to call every state change; repeats are ignored. */
   play(track: Track | null) {
     wanted = track;
-    engine.onReady((ctx) => {
+    engine.onReady((ctx) => safely('music', () => {
       load(ctx);
       if (wanted === null) stopCurrent();
       else start(wanted);
-    });
+    }));
   },
 
   /** 0..1 loudness of the current track: calmer while exploring, full in boss fights. */
@@ -101,24 +103,26 @@ export const music = {
     if (Math.abs(v - level) < 0.01) return;
     level = v;
     const ctx = engine.ctx;
-    if (ctx && current) current.gain.gain.setTargetAtTime(v, ctx.currentTime, 0.6);
+    if (ctx && current) safely('music level', () => current?.gain.gain.setTargetAtTime(v, ctx.currentTime, 0.6));
   },
 
   /** Muffle (pause screen, ads) or open up the music. */
   setMuffled(on: boolean) {
     const ctx = engine.ctx;
     if (!ctx) return;
-    graph(ctx).tone.frequency.setTargetAtTime(on ? 650 : 18000, ctx.currentTime, 0.15);
+    safely('music muffle', () => graph(ctx).tone.frequency.setTargetAtTime(on ? 650 : 18000, ctx.currentTime, 0.15));
   },
 
   /** Briefly dip the music under a stinger. */
   duck(amount = 0.35, seconds = 1.2) {
     const ctx = engine.ctx;
     if (!ctx) return;
-    const g = graph(ctx).duckGain.gain, t = ctx.currentTime;
-    g.cancelScheduledValues(t);
-    g.setValueAtTime(g.value, t);
-    g.linearRampToValueAtTime(amount, t + 0.08);
-    g.setTargetAtTime(1, t + seconds, 0.4);
+    safely('music duck', () => {
+      const g = graph(ctx).duckGain.gain, t = ctx.currentTime;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(amount, t + 0.08);
+      g.setTargetAtTime(1, t + seconds, 0.4);
+    });
   },
 };
