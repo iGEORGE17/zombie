@@ -8,7 +8,7 @@ import { engine } from './engine';
 export type SfxName =
   | 'shot' | 'enemyShot' | 'bossShot' | 'acid' | 'hit' | 'hitHuman' | 'killZombie' | 'killHuman' | 'killBig'
   | 'bat' | 'ricochet' | 'hurt' | 'ammo' | 'med' | 'vial' | 'piece' | 'powerUp' | 'locked'
-  | 'bossAlert' | 'windup' | 'charge' | 'scream' | 'groan' | 'heartbeat' | 'streak'
+  | 'bossAlert' | 'windup' | 'charge' | 'pounce' | 'scream' | 'groan' | 'heartbeat' | 'streak'
   | 'click' | 'win' | 'lose' | 'start'
   | 'burst' | 'glass' | 'nova' | 'split' | 'roar'
   | 'shotgun' | 'smg' | 'flamer' | 'launch' | 'boom' | 'dash' | 'equip';
@@ -18,7 +18,7 @@ interface Opts { x?: number; y?: number; power?: number; streak?: number }
 /** Minimum seconds between two plays of the same sound, and how many may overlap. */
 const LIMIT: Partial<Record<SfxName, [gap: number, voices: number]>> = {
   shot: [0.03, 6], enemyShot: [0.05, 4], bossShot: [0.08, 2], hit: [0.035, 4], hitHuman: [0.04, 3],
-  killZombie: [0.04, 4], killHuman: [0.05, 3], ricochet: [0.08, 2], hurt: [0.12, 2], groan: [0.6, 2],
+  killZombie: [0.04, 4], killHuman: [0.05, 3], ricochet: [0.08, 2], hurt: [0.12, 2], groan: [0.6, 2], pounce: [0.15, 2],
   acid: [0.1, 2], ammo: [0.05, 2], heartbeat: [0.5, 1], click: [0.03, 2],
   burst: [0.08, 3], glass: [0.06, 3], nova: [0.3, 1], split: [0.5, 1], roar: [1, 1],
   shotgun: [0.1, 2], smg: [0.05, 4], flamer: [0.09, 2], launch: [0.1, 2], boom: [0.05, 3], dash: [0.1, 1], equip: [0.1, 1],
@@ -304,6 +304,13 @@ const SOUNDS: Record<SfxName, (v: Voice, o: Opts) => number> = {
     v.osc('sawtooth', 55, 160, 0, 0.75, lp);
     v.noise(0, 0.75, v.filter('lowpass', 200, v.env(0, 0.25, 0.5, 0.25), 1, 900, 0, 0.7));
     return 0.8;
+  },
+  pounce(v) {
+    // A runner's snarl as it crouches: a rising rasp, then a sharp hiss
+    const f = v.filter('bandpass', 900, v.drive(2.5, v.env(0, 0.3, 0.04, 0.3)), 5, 1900, 0, 0.32);
+    v.osc('sawtooth', 140, 230, 0, 0.36, f);
+    v.noise(0.18, 0.3, v.filter('highpass', 2200, v.env(0.18, 0.16, 0.02, 0.26)));
+    return 0.5;
   },
   charge(v) {
     v.noise(0, 0.5, v.filter('lowpass', 400, v.env(0, 0.55, 0.02, 0.45), 1, 120, 0, 0.5));

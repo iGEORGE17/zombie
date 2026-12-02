@@ -135,6 +135,12 @@ function drawZombie(ctx: Ctx, e: Enemy, flash: boolean, t: number) {
   const r = e.r, W = flash ? '#fff' : null, skin = W ?? SKIN[e.kind], cloth = W ?? CLOTHES[e.tint % CLOTHES.length];
   const runner = e.kind === 'runner', brute = e.kind === 'brute', lean = runner ? r * 0.3 : 0;
   const sw = reducedMotion ? 0 : Math.sin(e.wob) * 3;
+  // A runner about to pounce crouches low with a red flare round it: the tell to sidestep or dash.
+  if (e.windup > 0) {
+    ctx.strokeStyle = `rgba(255,80,50,${reducedMotion ? 0.75 : 0.5 + 0.4 * Math.sin(e.windup * 40)})`; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, 0, r + 5, 0, 7); ctx.stroke();
+    ctx.scale(0.78, 1.15);
+  }
   feet(ctx, r, e.step, W ?? '#1e1d1a', runner ? 0.6 : 0.35);
   // Reaching arms
   ctx.strokeStyle = skin; ctx.lineWidth = brute ? 7 : 4.5; ctx.lineCap = 'round';

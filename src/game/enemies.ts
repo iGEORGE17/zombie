@@ -1,9 +1,10 @@
 import {
-  ABOMINATION, BLOATER, CREW, type Difficulty, type EnemyKind, KANE, KIND, MATRIARCH, PATIENT0, SCAV, SIGHT_RANGE, SPITTER, T, TAU,
+  ABOMINATION, BLOATER, CREW, type Difficulty, type EnemyKind, HORDE, KANE, KIND, MATRIARCH, PATIENT0, SCAV, SIGHT_RANGE, SPITTER, T, TAU,
   TORCH, VEX, ZOMBIE, isBoss, isHuman,
 } from '../config';
 import { type RNG, range } from '../core/rng';
 import { crewSteer, leadShot, leadThrow, newMind, updateSquad } from '../ai/crew';
+import { pounce, sideOf, spitAim, spitterShuffle, surround } from '../ai/horde';
 import { acidShot, burstBloater, enemyShot, hurtPlayer, lobMolotov } from './combat';
 import { burst, shake } from './fx';
 import type { Enemy, Game } from './types';
@@ -16,7 +17,7 @@ export function mkEnemy(r: RNG, diff: Difficulty, kind: EnemyKind, x: number, y:
     cd: range(r, 0, 1), hit: 0, ang: 0, alert: false, wob,
     charge: 0, chargeCd: 4, windup: 0, lockAng: 0, screamCd: 6, novaCd: 4, phase: 0, dead: false,
     // Clothing tint comes from the wobble seed, so it costs no extra draw from the run RNG.
-    step: wob, tint: Math.floor(wob * 997) % 16, flash: 0, crew: newMind(wob),
+    step: wob, tint: Math.floor(wob * 997) % 16, flash: 0, side: sideOf(wob), crew: newMind(wob),
   };
 }
 
@@ -37,13 +38,13 @@ function holdRange(g: Game, e: Enemy, { dx, dy, d, see }: Ctx, holdMin: number, 
   return { ang: Math.atan2(dy, dx) + (Math.PI / 2) * (Math.sin(e.wob * 0.3) > 0 ? 1 : -1), sp: e.sp * SCAV.strafeSpeed };
 }
 
-/** Melee bite on a cooldown when touching the player. */
-function bite(g: Game, e: Enemy, d: number, cooldown: number) {
-  if (d < e.r + g.p.r + 6 && e.cd <= 0) {
-    const k = KIND[e.kind];
-    e.cd = cooldown;
-    hurtPlayer(g, k.dmg ?? 0, k.inf ?? 0);
-  }
+/** Melee bite on a cooldown when touching the player. True if it bit. */
+function bite(g: Game, e: Enemy, d: number, cooldown: number, reach = 6) {
+  if (d >= e.r + g.p.r + reach || e.cd > 0) return false;
+  const k = KIND[e.kind];
+  e.cd = cooldown;
+  hurtPlayer(g, k.dmg ?? 0, k.inf ?? 0);
+  return true;
 }
 
 /** Ash Crew gunman: squad tactics from crew.ts, and shots led toward where you're walking. */
@@ -296,22 +297,23 @@ export function brood(g: Game, e: Enemy) {
   return spawned;
 }
 
-/** Spitter: approaches to mid range, backs off if you close in, lobs acid. */
-function spitter(g: Game, e: Enemy, { dx, dy, d, see }: Ctx): Steer {
-  let ang: number | null;
-  if (!see || d > SPITTER.holdMax) ang = d < T * 1.6 || see ? Math.atan2(dy, dx) : g.flow.dir(e.x, e.y);
+/**
+ * Spitter: approaches to mid range, backs off if you close in, and shuffles sideways in between.
+ * Lobs acid led toward where you're walking, and steps the other way after each spit.
+ */
+function spitter(g: Game, e: Enemy, c: Ctx): Steer {
+  const { dx, dy, d, see } = c;
+  let ang: number | null, sp = e.sp;
+  if (!see || d > SPITTER.holdMax) ang = d < T * 1.6 || see ? Math.atan2(dy, dx) : g.flow.dir(e.x, e.y, e.side);
   else if (d < SPITTER.holdMin) ang = Math.atan2(-dy, -dx);
-  else ang = null;
+  else { ang = spitterShuffle(g, e, c); sp *= HORDE.spitStrafe; }
   if (see && d < SPITTER.range && e.cd <= 0) {
     e.cd = range(g.rng, ...SPITTER.cd) * g.diff.enemyFireDelay;
-    acidShot(g, e, Math.atan2(dy, dx));
-  } else if (d < e.r + g.p.r + 5 && e.cd <= 0) {
-    const k = KIND.spitter;
-    e.cd = ZOMBIE.biteCooldown;
-    hurtPlayer(g, k.dmg ?? 0, k.inf ?? 0);
-  }
+    acidShot(g, e, spitAim(g, e));
+    e.side = -e.side;
+  } else bite(g, e, d, ZOMBIE.biteCooldown, 5);
   if (ang === null) e.ang = Math.atan2(dy, dx);
-  return { ang, sp: e.sp };
+  return { ang, sp };
 }
 
 /** Bloater: shambles at you and bursts on contact (no points for that one). */
@@ -325,14 +327,23 @@ function bloater(g: Game, e: Enemy, c: Ctx): Steer {
   return zombie(g, e, c);
 }
 
-function zombie(g: Game, e: Enemy, { dx, dy, d, see }: Ctx): Steer {
-  let ang = d < T * 1.6 || (d < ZOMBIE.chaseRange && see) ? Math.atan2(dy, dx) : g.flow.dir(e.x, e.y);
+/** Runner: chases like any zombie, but crouches and pounces from a few tiles out. */
+function runner(g: Game, e: Enemy, c: Ctx): Steer {
+  const s = pounce(g, e, c);
+  if (!s) return zombie(g, e, c);
+  if (e.charge > 0 && bite(g, e, c.d, ZOMBIE.biteCooldown, 5)) e.charge = 0; // landed on you
+  return s;
+}
+
+/**
+ * Walker, brute (and the fallback for any infected): follows the flow field round walls, and once it can
+ * see you comes at you from an open side of the pack (src/ai/horde.ts).
+ */
+function zombie(g: Game, e: Enemy, c: Ctx): Steer {
+  const { dx, dy, d, see } = c;
+  let ang = d < T * 1.6 ? Math.atan2(dy, dx) : d < ZOMBIE.chaseRange && see ? surround(g, e, c) : g.flow.dir(e.x, e.y, e.side);
   if (ang !== null) ang += Math.sin(e.wob) * 0.25;
-  if (d < e.r + g.p.r + 5 && e.cd <= 0) {
-    const k = KIND[e.kind];
-    e.cd = ZOMBIE.biteCooldown;
-    hurtPlayer(g, k.dmg ?? 0, k.inf ?? 0);
-  }
+  bite(g, e, d, ZOMBIE.biteCooldown, 5);
   return { ang, sp: e.sp };
 }
 
@@ -342,7 +353,7 @@ const ALERT_RANGE: Partial<Record<EnemyKind, number>> = {
 };
 
 const AI: Partial<Record<EnemyKind, (g: Game, e: Enemy, c: Ctx) => Steer>> = {
-  scav, torch, kane, abomination, patient0, vex, matriarch, spitter, bloater,
+  scav, torch, kane, abomination, patient0, vex, matriarch, spitter, bloater, runner,
 };
 
 export function updateEnemies(g: Game, dt: number) {
@@ -377,16 +388,20 @@ export function updateEnemies(g: Game, dt: number) {
   separate(g);
 }
 
-/** Push overlapping enemies apart. O(n²); fine at the current ~60-entity cap. */
-function separate(g: Game) {
+/** Shove weight when bodies overlap: bigger bodies push smaller ones aside, and brutes barge through. */
+const mass = (e: Enemy) => e.r * e.r * (e.kind === 'brute' ? HORDE.bruteMass : 1);
+
+/** Push overlapping enemies apart, the lighter one further. O(n²); fine at the current ~60-entity cap. */
+export function separate(g: Game) {
   const E = g.enemies;
   for (let i = 0; i < E.length; i++)
     for (let j = i + 1; j < E.length; j++) {
       const a = E[i], b = E[j], dx = b.x - a.x, dy = b.y - a.y, rr = a.r + b.r, d2 = dx * dx + dy * dy;
       if (d2 < rr * rr && d2 > 0.01) {
-        const d = Math.sqrt(d2), o = (rr - d) / 2, nx = dx / d, ny = dy / d;
-        g.world.move(a, -nx * o, -ny * o);
-        g.world.move(b, nx * o, ny * o);
+        const d = Math.sqrt(d2), o = rr - d, nx = dx / d, ny = dy / d, ma = mass(a), mb = mass(b);
+        const oa = (o * mb) / (ma + mb), ob = o - oa;
+        g.world.move(a, -nx * oa, -ny * oa);
+        g.world.move(b, nx * ob, ny * ob);
       }
     }
 }

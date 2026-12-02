@@ -37,7 +37,7 @@ export interface Enemy {
   hp: number; max: number; sp: number;
   cd: number; hit: number; ang: number; wob: number;
   alert: boolean;
-  /** Boss charge: time left, cooldown, wind-up (Abomination telegraph) and locked heading. */
+  /** Charge (bosses) or pounce (runners): time left, cooldown, wind-up telegraph and locked heading. */
   charge: number; chargeCd: number; windup: number; lockAng: number;
   /** Abomination scream / Matriarch brood cooldown, and the acid-nova / molotov-volley cooldown. */
   screamCd: number;
@@ -49,6 +49,8 @@ export interface Enemy {
   step: number;
   tint: number;
   flash: number;
+  /** ±1: which way a zombie goes round its packmates, and a spitter's sidestep (src/ai/horde.ts). */
+  side: number;
   /** Ash Crew brain (src/ai/crew.ts); unused by other kinds. */
   crew: CrewMind;
 }
@@ -135,6 +137,7 @@ export type GameEvent =
   | { type: 'powerUp'; level: number }
   | { type: 'windup'; x: number; y: number }
   | { type: 'charge'; x: number; y: number }
+  | { type: 'pounce'; x: number; y: number }
   | { type: 'scream'; x: number; y: number }
   | { type: 'locked' }
   | { type: 'burst'; x: number; y: number }

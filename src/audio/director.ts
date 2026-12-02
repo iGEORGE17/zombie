@@ -35,6 +35,7 @@ function onEvent(e: GameEvent) {
     case 'powerUp': play('powerUp'); break;
     case 'windup': play('windup', e); break;
     case 'charge': play('charge', e); break;
+    case 'pounce': play('pounce', e); break;
     case 'scream': play('scream', e); music.duck(0.5, 1.4); break;
     case 'locked': play('locked'); break;
     case 'burst': play('burst', e); break;

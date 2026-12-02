@@ -33,12 +33,16 @@ export class FlowField {
     return this.dist[Math.floor(y / T) * MW + Math.floor(x / T)];
   }
 
-  /** Heading toward the neighbouring tile closest to the target, or null if stuck/arrived. */
-  dir(x: number, y: number): number | null {
+  /**
+   * Heading toward the neighbouring tile closest to the target, or null if stuck/arrived.
+   * `side` (±1) breaks ties between equally good tiles, so a pack spreads over both staircase
+   * routes round a diagonal instead of queueing down one.
+   */
+  dir(x: number, y: number, side = -1): number | null {
     const c = Math.floor(y / T) * MW + Math.floor(x / T), cd = this.dist[c];
     if (cd < 0) return null;
     let best = c, bd = cd;
-    for (const n of [c - 1, c + 1, c - MW, c + MW]) {
+    for (const n of side < 0 ? [c - 1, c + 1, c - MW, c + MW] : [c - MW, c + MW, c - 1, c + 1]) {
       if (n >= 0 && n < MW * MH && this.dist[n] >= 0 && this.dist[n] < bd) { bd = this.dist[n]; best = n; }
     }
     if (best === c) return null;

@@ -152,6 +152,23 @@ export const CREW = {
   barkCd: 6, barkGap: 1.6, rushSpread: 3,
 };
 
+/**
+ * Zombie pack instincts (src/ai/horde.ts). Distances in px, times in seconds.
+ * surround*: a zombie that sees you with packmates already lined up ahead of it (within surroundCone
+ *   radians of its bearing from you) swings out surroundPer radians per packmate, up to surroundMax, to come
+ *   at you from an open side. The swing fades out between surroundNear + surroundRamp and surroundNear.
+ * pounce*: a runner between pounceMin and pounceMax crouches for pounceWindup (the tell), then leaps
+ *   for pounceTime at pounceSpeed× along a locked heading, led by pounceLead × the difficulty's aiLead.
+ *   pounceCd: seconds between leaps.
+ * bruteMass: brutes shoulder through the pack (mass multiplier when overlapping bodies push apart).
+ */
+export const HORDE = {
+  surroundCone: 0.5, surroundPer: 0.35, surroundMax: 0.95, surroundNear: 1.5 * T, surroundRamp: 3 * T,
+  pounceMin: 1.6 * T, pounceMax: 3.4 * T, pounceWindup: 0.4, pounceTime: 0.3, pounceSpeed: 2.6,
+  pounceCd: [4, 6] as const, pounceLead: 0.5,
+  spitStrafe: 0.5, bruteMass: 3,
+};
+
 /** Spitter: hangs back and lobs slow acid that raises infection. */
 export const SPITTER = {
   holdMax: 270, holdMin: 150, range: 320, cd: [2.0, 2.8] as const,
@@ -249,6 +266,8 @@ export interface Difficulty {
   aiCoverCd: number;
   /** Seconds an Ash Crew member needs after spotting you (or you reappearing) before firing. */
   aiReact: number;
+  /** Whether runners crouch and pounce when they get close. */
+  aiPounce: boolean;
   /** Multiplier on time between horde spawns (higher = slower). */
   spawnInterval: number;
   /** Multiplier on the horde size cap. */
@@ -277,6 +296,7 @@ export const DIFFICULTY: Record<DifficultyId, Difficulty> = {
     aiFlank: false,
     aiCoverCd: 1.6,
     aiReact: 0.5,
+    aiPounce: false,
     spawnInterval: 1.6,
     spawnCap: 0.6,
     runnerAfter: 90,
@@ -299,6 +319,7 @@ export const DIFFICULTY: Record<DifficultyId, Difficulty> = {
     aiFlank: true,
     aiCoverCd: 1,
     aiReact: 0.45,
+    aiPounce: true,
     spawnInterval: 1,
     spawnCap: 1,
     runnerAfter: 40,
