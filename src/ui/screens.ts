@@ -4,11 +4,12 @@ import { $ } from '../core/dom';
 import { formatTime } from '../core/math';
 import { startConfetti, stopConfetti } from './confetti';
 import { CLEAN_INFECTION, type RunResult } from '../game/score';
+import { KIT_MAX, type KitSave, type UpgradeId, UPGRADES, costOf, dailyReady } from '../game/kit';
 import type { EndReason, Game } from '../game/types';
 import type { StageRecord } from '../save/prefs';
 import { STAGES, type StageDef, type StageId, nextStage } from '../stages';
 
-const menu = $('menu'), how = $('how'), end = $('end'), pause = $('pause'), card = $('stageCard');
+const menu = $('menu'), how = $('how'), end = $('end'), pause = $('pause'), kit = $('kit'), card = $('stageCard');
 const star = (cls = '') => `<svg class="${cls}" viewBox="0 0 24 24"><use href="#i-star"/></svg>`;
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 
@@ -59,7 +60,7 @@ const DEATHS: Record<Exclude<EndReason, 'win'>, { eye: string; title: string; te
 };
 
 /** `ready`: the first-visit "Move to start" prompt over a live, frozen run (not a full screen). */
-export type ScreenId = 'menu' | 'how' | 'end' | 'pause' | 'ready' | null;
+export type ScreenId = 'menu' | 'how' | 'end' | 'pause' | 'kit' | 'ready' | null;
 export function showScreen(id: ScreenId) {
   if (id !== 'end') stopConfetti();
   $('ready').hidden = id !== 'ready';
@@ -68,7 +69,8 @@ export function showScreen(id: ScreenId) {
   how.hidden = id !== 'how';
   end.hidden = id !== 'end';
   pause.hidden = id !== 'pause';
-  const first = id && id !== 'ready' && { menu: 'startBtn', how: 'howBack', end: 'againBtn', pause: 'resumeBtn' }[id];
+  kit.hidden = id !== 'kit';
+  const first = id && id !== 'ready' && { menu: 'startBtn', how: 'howBack', end: 'againBtn', pause: 'resumeBtn', kit: 'kitBack' }[id];
   if (first && !(id === 'end' && !$('nextBtn').hidden)) $(first).focus({ preventScroll: true });
 }
 
@@ -87,7 +89,16 @@ function countUp(el: HTMLElement, to: number, ms: number) {
 }
 
 /** End screen with stars, score breakdown and best. On a win with another stage after it, offers "Next stage". */
-export function showEnd(g: Game, reason: EndReason, r: RunResult, prev: StageRecord | null) {
+/** Scrap paid out for a run: what it earned (after any daily bonus), and the bank afterwards. */
+export interface ScrapPay { gained: number; daily: boolean; bank: number; canBuy: boolean }
+
+/** Bank line and Upgrades-button glow on the end card (also refreshed after buying from it). */
+export function showEndBank(bank: number, canBuy: boolean) {
+  $('scrapBank').textContent = `${fmt(bank)} in the bank`;
+  $('endKitBtn').className = canBuy ? 'btn ghost glow' : 'btn ghost';
+}
+
+export function showEnd(g: Game, reason: EndReason, r: RunResult, prev: StageRecord | null, pay: ScrapPay) {
   const e = reason === 'win' ? g.stage.win : DEATHS[reason];
   $('endEye').textContent = e.eye;
   $('endEye').style.color = reason === 'win' ? 'var(--serum)' : '';
@@ -106,6 +117,11 @@ export function showEnd(g: Game, reason: EndReason, r: RunResult, prev: StageRec
   if (r.win) rows.push(['Clear bonus', r.clearBonus], ['Time bonus', r.timeBonus], ['Health bonus', r.healthBonus]);
   if (prev) rows.push([`Best on ${g.diff.label}`, Math.max(prev.score, r.total)]);
   $('breakdown').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${fmt(v)}</dd>`).join('');
+
+  $('scrapGain').textContent = `+${fmt(pay.gained)}`;
+  $('scrapDaily').hidden = !pay.daily;
+  // Something affordable: the Upgrades button lights up.
+  showEndBank(pay.bank, pay.canBuy);
 
   $('sT').textContent = formatTime(g.t);
   $('sK').textContent = String(g.kills);
@@ -239,4 +255,31 @@ export function fadeThrough(then: () => void) {
   if (reducedMotion) { then(); return; }
   f.classList.add('on');
   setTimeout(() => { then(); f.classList.remove('on'); }, 220);
+}
+
+/** Field-kit screen: one row per upgrade with its level, what the next level does, and a Buy button. */
+export function renderKit(save: KitSave, onBuy: (id: UpgradeId) => void) {
+  $('kitScrap').textContent = fmt(save.scrap);
+  $('kitDaily').textContent = dailyReady(save) ? "Today's first run pays double" : '';
+  $('kitList').replaceChildren(...UPGRADES.map((u) => {
+    const lv = save.levels[u.id], cost = costOf(save.levels, u.id);
+    const row = document.createElement('div');
+    row.className = 'kit-row';
+    const h = document.createElement('h3');
+    h.textContent = u.name;
+    const p = document.createElement('p');
+    p.textContent = lv >= KIT_MAX ? u.effect(lv) : lv ? `${u.effect(lv)} \u2192 next: ${u.effect(lv + 1)}` : `Next: ${u.effect(lv + 1)}`;
+    const pips = document.createElement('div');
+    pips.className = 'pips';
+    pips.innerHTML = Array.from({ length: KIT_MAX }, (_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn';
+    b.textContent = cost === null ? 'Max' : `${fmt(cost)}`;
+    b.disabled = cost === null || save.scrap < cost;
+    b.setAttribute('aria-label', cost === null ? `${u.name}: maxed` : `Buy ${u.name} level ${lv + 1} for ${cost} scrap`);
+    b.onclick = () => onBuy(u.id);
+    row.append(h, p, pips, b);
+    return row;
+  }));
 }

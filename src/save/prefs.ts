@@ -7,6 +7,7 @@
  * two copies when the SDK becomes available. Storage can be blocked (private mode): every access is guarded.
  */
 import { DIFFICULTY, type DifficultyId } from '../config';
+import { type KitSave, cleanSave, mergeSaves } from '../game/kit';
 import type { AimMode } from '../input/input';
 import { platform } from '../platform/crazygames';
 import { STAGES, type StageDef, type StageId } from '../stages';
@@ -29,6 +30,7 @@ const CLEARED_KEY = 'antidote-run:cleared';
 const STAGE_KEY = 'antidote-run:stage';
 const RECORDS_KEY = 'antidote-run:records';
 const AUDIO_KEY = 'antidote-run:audio';
+const KIT_KEY = 'antidote-run:kit';
 const DEFAULT: DifficultyId = 'beginner';
 
 /** Last picked difficulty. */
@@ -124,6 +126,10 @@ export function mergeRecords(a: Records, b: Records): Records {
  * Merge localStorage and the data module (call once the SDK is ready). Progress only ever grows:
  * cleared stages are unioned and records keep their best values. Returns true if local data changed.
  */
+/** Field kit: scrap, upgrades bought, and the last daily-bonus date. */
+export const loadKit = (): KitSave => cleanSave(readJSON<unknown>(store.get(KIT_KEY), {}));
+export const saveKit = (k: KitSave) => store.set(KIT_KEY, JSON.stringify(k));
+
 export function syncProgress(): boolean {
   const lc = local.get(CLEARED_KEY), cc = platform.dataGet(CLEARED_KEY);
   const lr = local.get(RECORDS_KEY), cr = platform.dataGet(RECORDS_KEY);
@@ -132,10 +138,13 @@ export function syncProgress(): boolean {
   const c = JSON.stringify([...cleared]), r = JSON.stringify(records);
   store.set(CLEARED_KEY, c);
   store.set(RECORDS_KEY, r);
+  const lk = local.get(KIT_KEY);
+  const kit = JSON.stringify(mergeSaves(cleanSave(readJSON<unknown>(lk, {})), cleanSave(readJSON<unknown>(platform.dataGet(KIT_KEY), {}))));
+  store.set(KIT_KEY, kit);
   // Preferences live on too: copy any the data module has that this device doesn't.
   for (const k of [KEY, AIM_KEY, STAGE_KEY, AUDIO_KEY]) {
     const v = local.get(k) ?? platform.dataGet(k);
     if (v !== null) store.set(k, v);
   }
-  return c !== (lc ?? '[]') || r !== (lr ?? '{}');
+  return c !== (lc ?? '[]') || r !== (lr ?? '{}') || kit !== (lk ?? JSON.stringify(cleanSave({})));
 }

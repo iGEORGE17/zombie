@@ -1,4 +1,4 @@
-import { PICKUP, PLAYER, WEAPONS } from '../config';
+import { PICKUP, WEAPONS } from '../config';
 import { compass, toMetres } from '../core/math';
 import { burst, flash } from './fx';
 import { placeObjective, totalPieces } from './missions';
@@ -10,7 +10,7 @@ import type { Game, Item } from './types';
 const MAGNET = { range: 70, speed: 340 };
 
 const wanted = (g: Game, it: Item) =>
-  it.type === 'ammo' || it.type === 'vial' || it.type === 'weapon' || (it.type === 'med' && g.p.hp < PLAYER.hp);
+  it.type === 'ammo' || it.type === 'vial' || it.type === 'weapon' || (it.type === 'med' && g.p.hp < g.p.stats.maxHp);
 
 function popup(g: Game, text: string, c: string) {
   g.popups.push({ x: g.p.x, y: g.p.y - 22, text, life: 0.9, max: 0.9, c });
@@ -33,16 +33,16 @@ export function updateItems(g: Game, dt: number) {
         popup(g, `+${g.diff.ammoPickup} AMMO`, '#ffb547');
         break;
       case 'med':
-        if (p.hp < PLAYER.hp) {
-          p.hp = Math.min(PLAYER.hp, p.hp + PICKUP.med); it.gone = true;
+        if (p.hp < p.stats.maxHp) {
+          p.hp = Math.min(p.stats.maxHp, p.hp + PICKUP.med); it.gone = true;
           radio('Pickup', `Field dressing. +${PICKUP.med} health.`);
           popup(g, `+${PICKUP.med} HP`, '#ff7b6e');
         }
         break;
       case 'vial':
-        p.inf = Math.max(0, p.inf - PICKUP.vial); it.gone = true;
+        p.inf = Math.max(0, p.inf - p.stats.vial); it.gone = true;
         radio('Pickup', 'Suppressant vial. Infection pushed back.');
-        popup(g, `−${PICKUP.vial}% INFECTION`, '#b5d67a');
+        popup(g, `−${p.stats.vial}% INFECTION`, '#b5d67a');
         break;
       case 'weapon': {
         const W = WEAPONS[it.w ?? 'shotgun'];

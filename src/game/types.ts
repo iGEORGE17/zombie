@@ -3,6 +3,7 @@ import type { Difficulty, EnemyKind, WeaponId } from '../config';
 import type { RNG } from '../core/rng';
 import type { StageDef } from '../stages';
 import type { Level } from '../world/level';
+import type { KitStats } from './kit';
 import type { Vec, World } from '../world/world';
 
 export interface Player {
@@ -29,6 +30,8 @@ export interface Player {
   flameN: number;
   /** Smoothed walking velocity (px/s); not updated mid-dash. Ash Crew lead their shots with it. */
   vx: number; vy: number;
+  /** Max health, speed, dash cooldown and vial strength for this run, from the field kit (src/game/kit.ts). */
+  stats: KitStats;
 }
 
 export interface Enemy {

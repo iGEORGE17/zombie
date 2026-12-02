@@ -101,6 +101,7 @@ body.touch #weapon{pointer-events:auto;cursor:pointer}
 .btn:focus-visible,.icon-btn:focus-visible,.link:focus-visible{outline:2px solid var(--serum);outline-offset:3px}
 .btn.ghost{background:rgba(255,255,255,.04);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
 .btn.ghost:hover{background:rgba(255,255,255,.1)}
+.btn.ghost.glow{color:var(--amber2);box-shadow:inset 0 0 0 1px var(--amber),0 0 14px rgba(255,181,71,.35)}
 .btn:disabled{opacity:.55;cursor:progress}
 .icon-btn{pointer-events:auto;position:relative;width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line2);border-radius:6px;background:var(--panel);cursor:pointer;padding:0}
 .icon-btn:hover{background:#1c2130}
@@ -116,7 +117,7 @@ body.touch #weapon{pointer-events:auto;cursor:pointer}
   padding:calc(16px + var(--sat)) max(16px,var(--sar)) calc(16px + var(--sab)) max(16px,var(--sal))}
 @keyframes fadeIn{from{opacity:0}}
 #menu{background:linear-gradient(90deg,rgba(6,7,11,.9) 0%,rgba(6,7,11,.55) 45%,rgba(6,7,11,.2) 100%)}
-#how,#end,#pause{background:radial-gradient(ellipse at 50% 40%,rgba(8,10,15,.7),rgba(4,5,8,.95))}
+#how,#end,#pause,#kit{background:radial-gradient(ellipse at 50% 40%,rgba(8,10,15,.7),rgba(4,5,8,.95))}
 .card{max-width:580px;width:100%;display:grid;gap:14px;margin:auto}
 .eyebrow{font-size:10px;letter-spacing:.26em;color:var(--blood);text-transform:uppercase}
 h1{font-family:var(--display);font-weight:400;font-size:clamp(44px,10vw,80px);line-height:.88;margin:0;color:var(--ink);text-wrap:balance;letter-spacing:.01em;text-shadow:0 4px 24px rgba(0,0,0,.6)}
@@ -155,6 +156,26 @@ h2{font-family:var(--display);font-weight:400;font-size:36px;margin:0;letter-spa
 .dot.done{background:#7a6230}
 .dot.off{opacity:.45}
 .dot.cur{background:var(--amber);border-color:var(--amber);transform:scale(1.25)}
+.kit-link{position:relative;margin-left:4px}
+.menu-row .link,.menu-row .star-total{white-space:nowrap}
+.kit-link .badge{position:absolute;top:4px;right:-9px;width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 6px var(--amber)}
+.scrap-row{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.scrap-row span{font-size:10px;letter-spacing:.2em;color:var(--mute);text-transform:uppercase}
+.scrap-row b{font:400 26px/1 var(--display);color:var(--serum)}
+.scrap-row em{font-style:normal;font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#0b0d12;background:var(--amber);padding:2px 7px;border-radius:3px}
+.scrap-row small{font-size:11px;color:var(--mute)}
+.kit-card{max-width:620px}
+.kit-bank{margin:0;font-size:13px;color:var(--mute)} .kit-bank b{font:400 24px/1 var(--display);color:var(--serum);margin:0 6px}
+.kit-bank span{font-size:11px;color:var(--amber)}
+.kit-list{display:grid;gap:8px}
+.kit-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 14px;background:rgba(12,14,20,.7);border:1px solid var(--line);border-radius:6px;padding:9px 12px}
+.kit-row h3{margin:0;font-size:13px;font-weight:600;color:var(--ink)}
+.kit-row p{margin:0;font-size:11px;color:var(--mute);grid-column:1}
+.kit-row .pips{grid-column:1;margin-top:2px}
+.kit-row .pips i{width:20px}
+.kit-row .btn{grid-row:1/span 3;grid-column:2;font-size:15px;padding:8px 14px;min-width:92px}
+.kit-row .btn:disabled{opacity:.45;cursor:default}
+.kit-note{margin:0;font-size:11px;color:var(--mute);line-height:1.5}
 .star-total{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--ink);margin-left:12px}
 .star-total svg{width:15px;height:15px;color:var(--amber)}
 .btn.play:disabled{opacity:.5;cursor:not-allowed}
@@ -278,6 +299,11 @@ body.touch #radio .msg:not(:last-child){display:none}
   .end-card .brief{display:none}
 }
 @media (max-height:480px){
+  .kit-card .eyebrow,.kit-note{display:none}
+  .kit-card{gap:8px}
+  .kit-list{grid-template-columns:1fr 1fr;gap:6px}
+  .kit-row{padding:6px 9px;gap:2px 8px}
+  .kit-row .btn{font-size:13px;padding:6px 8px;min-width:70px}
   .logo .tag{display:none}
   #vitals{gap:5px}
   /* Short screens: only survival warnings show, and they take the objective's line while they last. */

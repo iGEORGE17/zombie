@@ -80,12 +80,25 @@
         <button class="btn play" id="startBtn" disabled>Play</button>
         <div class="menu-row">
           <button class="link" id="howBtn">How to play</button>
+          <button class="link kit-link" id="kitBtn">Upgrades<i class="badge" id="kitBadge" hidden></i></button>
           <span class="star-total" id="starTotal" title="Stars earned on every stage and difficulty"></span>
           <span class="spacer"></span>
           <button class="icon-btn toggle" id="musicBtn" aria-label="Music" title="Music"><svg><use href="#i-music"/></svg><svg class="off"><use href="#i-off"/></svg></button>
           <button class="icon-btn toggle" id="sfxBtn" aria-label="Sound effects" title="Sound effects"><svg><use href="#i-sound"/></svg><svg class="off"><use href="#i-off"/></svg></button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Field kit: permanent upgrades bought with scrap -->
+  <div class="screen" id="kit" hidden>
+    <div class="card kit-card">
+      <div class="eyebrow">Between runs</div>
+      <h2>Upgrades</h2>
+      <p class="kit-bank">Scrap <b id="kitScrap">0</b> <span id="kitDaily"></span></p>
+      <div class="kit-list" id="kitList"></div>
+      <p class="kit-note">Every run earns scrap, win or lose: kills, pages, stars and clears. Your first run each day pays double.</p>
+      <div class="actions"><button class="btn" id="kitBack">Back</button></div>
     </div>
   </div>
 
@@ -127,10 +140,12 @@
       <div class="stars" id="stars"></div>
       <div class="total"><span>Score</span><b id="total">0</b><em id="newBest" hidden>New best!</em></div>
       <dl class="breakdown" id="breakdown"></dl>
+      <div class="scrap-row"><span>Scrap</span><b id="scrapGain">+0</b><em id="scrapDaily" hidden>Daily &times;2</em><small id="scrapBank"></small></div>
       <div class="stat"><div><span>Time</span><b id="sT">0:00</b></div><div><span>Kills</span><b id="sK">0</b></div><div><span>Best streak</span><b id="sStreak">0</b></div><div><span>Mode</span><b id="sM">Beginner</b></div></div>
       <div class="actions">
         <button class="btn" id="nextBtn" hidden>Next stage</button>
         <button class="btn" id="againBtn">Retry</button>
+        <button class="btn ghost" id="endKitBtn">Upgrades</button>
         <button class="btn ghost" id="endMenuBtn">Menu</button>
       </div>
     </div>

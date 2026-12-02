@@ -57,7 +57,7 @@ export function updatePlayer(g: Game, input: Input, dt: number) {
     input.dashQueued = false;
     if (p.dashCd <= 0 && p.dashT <= 0) {
       p.dashAng = mv.len > 0.2 ? Math.atan2(mv.y, mv.x) : p.ang;
-      p.dashT = DASH.time; p.iframes = DASH.iframes; p.dashCd = DASH.cooldown;
+      p.dashT = DASH.time; p.iframes = DASH.iframes; p.dashCd = p.stats.dashCd;
       burst(g, p.x, p.y, '#8f897c', 8, 90);
       g.events.push({ type: 'dash', x: p.x, y: p.y });
     }
@@ -67,7 +67,7 @@ export function updatePlayer(g: Game, input: Input, dt: number) {
     g.world.move(p, Math.cos(p.dashAng) * DASH.speed * dt, Math.sin(p.dashAng) * DASH.speed * dt);
     g.ghosts.push({ x: p.x, y: p.y, ang: p.ang, life: 0.22 });
   } else {
-    g.world.move(p, mv.x * PLAYER.speed * dt, mv.y * PLAYER.speed * dt);
+    g.world.move(p, mv.x * p.stats.speed * dt, mv.y * p.stats.speed * dt);
     // Walking velocity only: a dash breaks the pattern the Ash Crew are leading.
     if (dt > 0) {
       const k = 1 - Math.exp(-dt * 10);

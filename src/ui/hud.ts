@@ -1,4 +1,4 @@
-import { DASH, FIREPOWER, MAX_POWER, PLAYER, WEAPONS } from '../config';
+import { FIREPOWER, MAX_POWER, WEAPONS } from '../config';
 import { $ } from '../core/dom';
 import { formatTime } from '../core/math';
 import { killsToNextLevel } from '../game/firepower';
@@ -66,7 +66,7 @@ export class Hud {
     setText(this.aim, input.touchMode || input.aimMode === 'auto' ? 'ON' : 'OFF');
 
     const hp = Math.max(0, p.hp);
-    this.hp.style.width = `${(hp / PLAYER.hp) * 100}%`;
+    this.hp.style.width = `${(hp / p.stats.maxHp) * 100}%`;
     setText(this.hpN, String(Math.ceil(hp)));
     this.hpV.classList.toggle('low', hp < 35);
     this.inf.style.width = `${Math.min(100, p.inf)}%`;
@@ -92,7 +92,7 @@ export class Hud {
       this.pips.innerHTML = Array.from({ length: MAX_POWER }, (_, i) => `<i class="${i < p.power ? 'on' : ''}"></i>`).join('');
     }
     this.dashPip.classList.toggle('cool', p.dashCd > 0);
-    this.dashCdT.style.transform = `scaleY(${Math.min(1, p.dashCd / DASH.cooldown)})`;
+    this.dashCdT.style.transform = `scaleY(${Math.min(1, p.dashCd / p.stats.dashCd)})`;
     this.pips.title = p.power >= MAX_POWER ? 'Max firepower' : `${killsToNextLevel(g)} Ash Crew kills to the next power-up`;
 
     if (g.score !== this.shownScore) {

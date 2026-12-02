@@ -1,9 +1,10 @@
 import { FlowField } from '../ai/flowfield';
-import { DIFFICULTY, type Difficulty, type EnemyKind, PLAYER, SPAWN, T, TAU, WEAPON_DROPS } from '../config';
+import { DIFFICULTY, type Difficulty, type EnemyKind, FIREPOWER, PLAYER, SPAWN, T, TAU, WEAPON_DROPS } from '../config';
 import { type RNG, range } from '../core/rng';
 import { compoundCentre, pieceArea, startPos } from '../stages';
 import type { Level } from '../world/level';
 import { mkEnemy } from './enemies';
+import { type Kit, kitStats } from './kit';
 import { placeObjective } from './missions';
 import type { EndReason, Game, Hooks, ItemType } from './types';
 
@@ -13,11 +14,14 @@ export interface RunOptions {
   rng?: RNG;
   /** Cosmetic randomness (particles, casings); defaults to Math.random. */
   fxRng?: RNG;
+  /** Field-kit upgrades bought between runs (none: the base game). */
+  kit?: Kit;
 }
 
 /** Set up a run of the level's stage: pieces, Ash Crew camps, boss, supplies, opening walkers. */
-export function newGame(level: Level, hooks: Hooks, { diff = DIFFICULTY.standard, rng = Math.random, fxRng = Math.random }: RunOptions = {}): Game {
+export function newGame(level: Level, hooks: Hooks, { diff = DIFFICULTY.standard, rng = Math.random, fxRng = Math.random, kit }: RunOptions = {}): Game {
   const { world, stage } = level;
+  const stats = kitStats(kit);
   const mk = (kind: EnemyKind, x: number, y: number) => mkEnemy(rng, diff, kind, x, y);
   const lair = compoundCentre(stage);
   const start = startPos(stage);
@@ -27,9 +31,11 @@ export function newGame(level: Level, hooks: Hooks, { diff = DIFFICULTY.standard
     cam: { x: 0, y: 0, z: 1, kx: 0, ky: 0, ready: false },
     t: 0,
     p: {
-      x: start.x, y: start.y, r: PLAYER.radius, hp: PLAYER.hp, inf: 0, ammo: diff.startAmmo,
-      cd: 0, ang: 0, hurt: 0, swing: 0, target: null, power: 0, scavKills: 0, step: 0, flash: 0, inHazard: false,
-      dashT: 0, dashCd: 0, iframes: 0, dashAng: 0, special: null, useSpecial: false, flameN: 0, vx: 0, vy: 0,
+      x: start.x, y: start.y, r: PLAYER.radius, hp: stats.maxHp, inf: 0, ammo: diff.startAmmo + stats.ammo,
+      cd: 0, ang: 0, hurt: 0, swing: 0, target: null, step: 0, flash: 0, inHazard: false,
+      // A head start in firepower counts as the scav kills that would have earned it.
+      power: stats.power, scavKills: stats.power * FIREPOWER.killsPerLevel,
+      dashT: 0, dashCd: 0, iframes: 0, dashAng: 0, special: null, useSpecial: false, flameN: 0, vx: 0, vy: 0, stats,
     },
     enemies: [], bullets: [], items: [], fx: [], decals: [], popups: [], corpses: [], casings: [], flashes: [], hazards: [], hazardT: 0, ghosts: [], events: [], boss,
     pieces: 0, piecePos: [], kills: 0, zone: null, goal: '',

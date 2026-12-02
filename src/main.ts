@@ -10,6 +10,7 @@ import { DIFFICULTY, MH, MW, T, isBoss } from './config';
 import { $ } from './core/dom';
 import { safely } from './core/guard';
 import { reducedMotion } from './core/env';
+import { UPGRADES, type UpgradeId, bank, buy, canBuyAny, scrapFor } from './game/kit';
 import { runResult } from './game/score';
 import { newGame } from './game/state';
 import type { Game, Hooks } from './game/types';
@@ -22,16 +23,20 @@ import { platform } from './platform/crazygames';
 import { measureView, render } from './render/renderer';
 import {
   getRecord, isUnlocked, loadAimMode, loadAudio, loadCleared, loadDifficulty, loadRecords, loadStage, markCleared,
-  recordKey, saveAimMode, saveAudio, saveDifficulty, saveRun, saveStage, syncProgress,
+  loadKit, recordKey, saveAimMode, saveAudio, saveDifficulty, saveKit, saveRun, saveStage, syncProgress,
 } from './save/prefs';
 import { STAGES, type StageDef, nextStage, stageById } from './stages';
 import { Hud } from './ui/hud';
 import { Radio } from './ui/radio';
 import {
-  STAGE_CARD_MS, fadeThrough, mountDifficultyPicker, mountStagePicker, setToggle, showEnd, showScreen, showStageBrief, showStageCard,
+  STAGE_CARD_MS, fadeThrough, mountDifficultyPicker, mountStagePicker, renderKit, setToggle, showEnd, showEndBank, showScreen,
+  showStageBrief, showStageCard,
   showStarTotal, stepStage,
 } from './ui/screens';
 import { type Level, makeLevel } from './world/level';
+
+/** Row index of each upgrade on the upgrades screen. */
+const UPGRADES_INDEX = Object.fromEntries(UPGRADES.map((u, i) => [u.id, i])) as Record<UpgradeId, number>;
 
 /** `ready`: a first-time visitor's run, live on screen but frozen until their first input. */
 type State = 'menu' | 'ready' | 'play' | 'pause' | 'end';
@@ -76,6 +81,10 @@ const hooks: Hooks = {
     const r = runResult(game, reason);
     const prev = getRecord(game.stage.id, difficulty);
     saveRun(game.stage.id, difficulty, { score: r.total, time: r.win ? game.t : null, stars: r.stars });
+    // Every run pays scrap, win or lose (double on the first run of the day).
+    const paid = bank(loadKit(), scrapFor(game, r));
+    saveKit(paid.save);
+    const pay = { gained: paid.gained, daily: paid.daily, bank: paid.save.scrap, canBuy: canBuyAny(paid.save) };
     if (reason === 'win') {
       platform.happytime();
       markCleared(game.stage.id);
@@ -85,14 +94,14 @@ const hooks: Hooks = {
     music.play('menu');
     setRain(false);
     // Let the last hit land before the card comes up.
-    setTimeout(() => { if (state === 'end') showEnd(game, reason, r, prev); }, reason === 'win' ? 500 : 900);
+    setTimeout(() => { if (state === 'end') showEnd(game, reason, r, prev, pay); }, reason === 'win' ? 500 : 900);
   },
 };
 
 function freshGame(): Game {
   radio.clear();
   radio.hold(STAGE_CARD_MS); // the stage intro comes in once the title card has gone
-  return newGame(levelFor(stage), hooks, { diff: DIFFICULTY[difficulty] });
+  return newGame(levelFor(stage), hooks, { diff: DIFFICULTY[difficulty], kit: loadKit().levels });
 }
 
 /** Menu selection: remember it and show that stage's city behind the menu. */
@@ -116,6 +125,32 @@ function refreshStagePicker() {
   const records = loadRecords();
   const got = STAGES.reduce((n, s) => n + Object.values(DIFFICULTY).reduce((m, d) => m + (records[recordKey(s.id, d.id)]?.stars ?? 0), 0), 0);
   showStarTotal(got, STAGES.length * Object.keys(DIFFICULTY).length * 3);
+  $('kitBadge').hidden = !canBuyAny(loadKit());
+}
+
+/** Where the upgrades screen goes back to. */
+let kitFrom: 'menu' | 'end' = 'menu';
+
+function openKit(from: 'menu' | 'end') {
+  kitFrom = from;
+  const draw = () => renderKit(loadKit(), purchase);
+  const purchase = (id: UpgradeId) => {
+    const next = buy(loadKit(), id);
+    if (!next) return;
+    saveKit(next);
+    play('powerUp');
+    draw();
+    $<HTMLElement>('kitList').querySelectorAll<HTMLButtonElement>('button')[UPGRADES_INDEX[id]]?.focus({ preventScroll: true });
+  };
+  draw();
+  showScreen('kit');
+}
+
+function closeKit() {
+  if (kitFrom === 'menu') { refreshStagePicker(); if (state === 'menu') game = freshGame(); showScreen('menu'); return; }
+  const k = loadKit();
+  showEndBank(k.scrap, canBuyAny(k));
+  showScreen('end');
 }
 
 function start() {
@@ -344,6 +379,9 @@ function boot() {
   $('pauseMenuBtn').onclick = toMenu;
   $('pauseBtn').onclick = () => pause();
   $('howBtn').onclick = () => showScreen('how');
+  $('kitBtn').onclick = () => openKit('menu');
+  $('endKitBtn').onclick = () => openKit('end');
+  $('kitBack').onclick = closeKit;
   $('howBack').onclick = () => showScreen('menu');
   for (const id of ['sfxBtn', 'pSfxBtn']) $(id).onclick = () => setAudio({ sfx: !audio.sfx });
   for (const id of ['musicBtn', 'pMusicBtn']) $(id).onclick = () => setAudio({ music: !audio.music });
