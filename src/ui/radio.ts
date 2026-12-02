@@ -10,14 +10,24 @@ const FADE_MS = 600;
 /** Radio log: last three messages, each fading out after its show time. */
 export class Radio {
   private msgs: Msg[] = [];
+  /** Messages held back while the stage title card is up, and when to release them. */
+  private queued: Omit<Msg, 't'>[] = [];
+  private holdUntil = 0;
   constructor(private readonly box: HTMLElement) {}
 
   clear() {
     this.msgs = [];
+    this.queued = [];
     this.box.replaceChildren();
   }
 
+  /** Hold incoming messages for `ms` (e.g. under the stage card); they play out afterwards. */
+  hold(ms: number) {
+    this.holdUntil = performance.now() + ms;
+  }
+
   push(who: string, text: string, cls = '') {
+    if (performance.now() < this.holdUntil) { this.queued.push({ who, text, cls }); return; }
     this.msgs.push({ who, text, cls, t: performance.now() });
     if (this.msgs.length > VISIBLE) this.msgs.splice(0, this.msgs.length - VISIBLE);
     this.box.replaceChildren(
@@ -34,6 +44,7 @@ export class Radio {
   }
 
   tick(now: number) {
+    if (this.queued.length && now >= this.holdUntil) for (const m of this.queued.splice(0)) this.push(m.who, m.text, m.cls);
     for (const el of [...this.box.children] as HTMLElement[]) {
       const show = el.classList.contains('journal') ? JOURNAL_SHOW_MS : SHOW_MS;
       const age = now - Number(el.dataset.t);

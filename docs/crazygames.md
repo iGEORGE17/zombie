@@ -50,7 +50,7 @@ Covers show only the title ("Antidote Run" with the "Zombie Outbreak" subtitle):
 > Q: swap between the pistol and a special weapon
 > T: switch auto-aim on/off (manual aim follows the mouse)
 > P: pause (or the pause button under the minimap)
-> Touch: left joystick to move, FIRE button auto-aims at the nearest enemy, DASH button to dodge, tap the weapon panel to swap weapons, pause button under the minimap
+> Touch: left joystick to move; you fire automatically at the nearest enemy in sight; DASH button to dodge; tap the weapon panel to swap weapons; pause button under the minimap
 
 ## 4. Compliance checklist
 

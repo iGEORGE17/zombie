@@ -100,11 +100,14 @@ export function updatePlayer(g: Game, input: Input, dt: number) {
   p.cd -= dt;
   p.swing = Math.max(0, p.swing - dt);
   p.hurt = Math.max(0, p.hurt - dt);
-  if (input.firing && p.cd <= 0) {
+  // Touch auto-fires at the auto-aim target (in range and in sight), so a phone player only steers.
+  const t = p.target, autoFire = input.touchMode && t !== null && !input.firing;
+  if ((input.firing || autoFire) && p.cd <= 0) {
     const w = weaponInHand(g);
     if (w !== 'pistol' && !(outOfReach(g, w) && p.ammo > 0)) fireSpecial(g, w);
     else if (p.ammo > 0) fireGun(g);
-    else swingBat(g);
+    // Out of rounds: auto-fire only swings the bat once the target is within reach.
+    else if (!autoFire || (t && Math.hypot(t.x - p.x, t.y - p.y) < BAT.range + t.r + 6)) swingBat(g);
   }
 }
 

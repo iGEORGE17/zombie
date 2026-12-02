@@ -57,7 +57,14 @@
   <div class="hud" id="obj"><span id="objT">Find page 1 of Dr. Okoro's journal</span><p class="hint" id="hintT"></p></div>
   <div class="hud" id="tut" hidden></div>
 
-  <div id="touch"><div id="stick"><div id="knob"></div></div><button id="fire" aria-label="Fire">FIRE</button><button id="dashBtn" aria-label="Dash">DASH<i id="dashCdT"></i></button></div>
+  <!-- First visit: the run is on screen, waiting for the player's first move -->
+  <div id="ready" hidden>
+    <strong>Move to start</strong>
+    <span class="k-desk"><kbd>WASD</kbd> / <kbd>Arrows</kbd> move &middot; <kbd>Space</kbd> / <kbd>Click</kbd> shoot &middot; <kbd>Shift</kbd> dash</span>
+    <span class="k-touch">Drag on the left to move &middot; you fire automatically</span>
+  </div>
+
+  <div id="touch"><div id="stick"><div id="knob"></div></div><button id="dashBtn" aria-label="Dash">DASH<i id="dashCdT"></i></button></div>
 
   <!-- Title screen -->
   <div class="screen" id="menu">
@@ -95,7 +102,7 @@
         <div><kbd>Q</kbd>Swap pistol / special weapon</div>
         <div><kbd>T</kbd>Auto-aim on / off</div>
         <div><kbd>P</kbd>Pause</div>
-        <div><kbd>Touch</kbd>Left stick moves, FIRE shoots, DASH dodges; tap your weapon to swap</div>
+        <div><kbd>Touch</kbd>Left stick moves; you fire automatically at the nearest enemy; DASH dodges; tap your weapon to swap</div>
       </div>
       <ul class="tips">
         <li><b class="c-serum">Green vials</b> push your infection back. Journal pages and fuses do too.</li>

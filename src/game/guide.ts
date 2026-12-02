@@ -49,7 +49,7 @@ export function nextHint(g: Game, touch = false): Hint {
     return {
       urgent: false,
       text: touch
-        ? 'Drag the left stick to move. Hold FIRE to shoot; it aims for you.'
+        ? 'Drag the left stick to move. You fire automatically at the nearest enemy.'
         : 'Move with WASD. Hold Space or the mouse to shoot; auto-aim locks onto the nearest enemy.',
     };
   }

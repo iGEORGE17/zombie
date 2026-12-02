@@ -28,12 +28,13 @@ import { STAGES, type StageDef, nextStage, stageById } from './stages';
 import { Hud } from './ui/hud';
 import { Radio } from './ui/radio';
 import {
-  fadeThrough, mountDifficultyPicker, mountStagePicker, setToggle, showEnd, showScreen, showStageBrief, showStageCard,
+  STAGE_CARD_MS, fadeThrough, mountDifficultyPicker, mountStagePicker, setToggle, showEnd, showScreen, showStageBrief, showStageCard,
   showStarTotal, stepStage,
 } from './ui/screens';
 import { type Level, makeLevel } from './world/level';
 
-type State = 'menu' | 'play' | 'pause' | 'end';
+/** `ready`: a first-time visitor's run, live on screen but frozen until their first input. */
+type State = 'menu' | 'ready' | 'play' | 'pause' | 'end';
 
 /** Drop focus from whatever button started or resumed play, so Space shoots instead of pressing it again. */
 const releaseFocus = () => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); };
@@ -90,6 +91,7 @@ const hooks: Hooks = {
 
 function freshGame(): Game {
   radio.clear();
+  radio.hold(STAGE_CARD_MS); // the stage intro comes in once the title card has gone
   return newGame(levelFor(stage), hooks, { diff: DIFFICULTY[difficulty] });
 }
 
@@ -119,19 +121,42 @@ function refreshStagePicker() {
 function start() {
   fadeThrough(() => {
     game = freshGame();
-    state = 'play';
-    showScreen(null);
-    showStageCard(stage, game.goal);
-    hud.reset(game, input.touchMode);
-    hitStop = 0;
-    releaseFocus();
-    last = performance.now();
-    platform.gameplayStart();
-    music.play(stage.music ?? 'run');
-    music.setMuffled(false);
-    setRain(!!stage.theme.rain);
-    play('start');
+    go();
   });
+}
+
+/** Into play with the current `game`: title card, HUD, music, and the platform's gameplay timer. */
+function go() {
+  state = 'play';
+  showScreen(null);
+  showStageCard(stage, game.goal);
+  hud.reset(game, input.touchMode);
+  hitStop = 0;
+  releaseFocus();
+  last = performance.now();
+  platform.gameplayStart();
+  music.play(stage.music ?? 'run');
+  music.setMuffled(false);
+  setRain(!!stage.theme.rain);
+  play('start');
+}
+
+/**
+ * A first-time visitor skips the menu: Stage 1 is already on screen behind a "Move to start" prompt,
+ * frozen until their first key, click or touch, which starts the run (and unlocks audio).
+ */
+function firstRun() {
+  game = freshGame();
+  radio.clear(); // the intro plays when they start
+  state = 'ready';
+  showScreen('ready');
+}
+
+function begin() {
+  if (state !== 'ready') return;
+  radio.hold(STAGE_CARD_MS);
+  radio.push('Command', stage.story.intro);
+  go();
 }
 
 function toMenu() {
@@ -168,8 +193,12 @@ function resume() {
   platform.gameplayStart();
 }
 
+/** Breaks taken this session. The first one skips the ad, so a new player's first retry is instant. */
+let breaks = 0;
+
 /** Between runs is a natural break: show a midgame ad (continues immediately when there is none). */
 async function afterBreak(then: () => void) {
+  if (breaks++ === 0) { then(); return; }
   againBtn.disabled = nextBtn.disabled = true;
   music.setMuffled(true);
   await platform.midgameAd();
@@ -297,13 +326,13 @@ function boot() {
     else if (e.code === 'ArrowRight') stepStage(1);
   });
   attachPointer(input, canvas);
-  attachTouch(input, canvas, $('knob'), $('fire'), $('dashBtn'), $('weapon'));
+  attachTouch(input, canvas, $('knob'), $('dashBtn'), $('weapon'));
   addEventListener('blur', () => pause(true));
   addEventListener('resize', () => { view = measureView(canvas); });
 
   // Every button clicks.
   document.addEventListener('click', (e) => {
-    if (e.target instanceof Element && e.target.closest('button:not(#fire)')) play('click');
+    if (e.target instanceof Element && e.target.closest('button:not(#dashBtn)')) play('click');
   });
 
   startBtn.onclick = start;
@@ -320,8 +349,15 @@ function boot() {
   for (const id of ['musicBtn', 'pMusicBtn']) $(id).onclick = () => setAudio({ music: !audio.music });
   setAudio(audio);
 
-  showScreen('menu');
-  music.play('menu');
+  // Any first key, click or touch starts a first-time visitor's run (capture phase: before it's used for play).
+  for (const ev of ['keydown', 'pointerdown'] as const) addEventListener(ev, () => { if (state === 'ready') begin(); }, { capture: true });
+
+  const firstVisit = Object.keys(loadRecords()).length === 0 && loadCleared().size === 0;
+  if (firstVisit) firstRun();
+  else {
+    showScreen('menu');
+    music.play('menu');
+  }
   requestAnimationFrame(frame);
 }
 

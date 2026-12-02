@@ -12,8 +12,15 @@ const menu = $('menu'), how = $('how'), end = $('end'), pause = $('pause'), card
 const star = (cls = '') => `<svg class="${cls}" viewBox="0 0 24 24"><use href="#i-star"/></svg>`;
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 
+/**
+ * How long the stage title card stays up (matches .stage-card in styles.css). While it's up it is the only
+ * text on screen: the objective panel waits (body.intro) and the radio holds the intro until it's gone.
+ */
+export const STAGE_CARD_MS = 2400;
+
 /** Title card shown for a moment when a run starts. */
 export function showStageCard(stage: StageDef, goal: string) {
+  document.body.classList.add('intro');
   $('stageNum').textContent = `Stage ${stage.number}`;
   $('stageName').textContent = stage.name;
   $('stageGoal').textContent = goal;
@@ -21,7 +28,7 @@ export function showStageCard(stage: StageDef, goal: string) {
   void card.offsetWidth; // restart the CSS animation
   card.hidden = false;
 }
-card.addEventListener('animationend', () => { card.hidden = true; });
+card.addEventListener('animationend', () => { card.hidden = true; document.body.classList.remove('intro'); });
 
 /** How-to-play briefing for the selected stage. `**text**` in the brief is highlighted. */
 export function showStageBrief(stage: StageDef) {
@@ -51,14 +58,17 @@ const DEATHS: Record<Exclude<EndReason, 'win'>, { eye: string; title: string; te
   },
 };
 
-export type ScreenId = 'menu' | 'how' | 'end' | 'pause' | null;
+/** `ready`: the first-visit "Move to start" prompt over a live, frozen run (not a full screen). */
+export type ScreenId = 'menu' | 'how' | 'end' | 'pause' | 'ready' | null;
 export function showScreen(id: ScreenId) {
   if (id !== 'end') stopConfetti();
+  $('ready').hidden = id !== 'ready';
+  document.body.classList.toggle('waiting', id === 'ready');
   menu.hidden = id !== 'menu';
   how.hidden = id !== 'how';
   end.hidden = id !== 'end';
   pause.hidden = id !== 'pause';
-  const first = id && { menu: 'startBtn', how: 'howBack', end: 'againBtn', pause: 'resumeBtn' }[id];
+  const first = id && id !== 'ready' && { menu: 'startBtn', how: 'howBack', end: 'againBtn', pause: 'resumeBtn' }[id];
   if (first && !(id === 'end' && !$('nextBtn').hidden)) $(first).focus({ preventScroll: true });
 }
 

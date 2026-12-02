@@ -50,7 +50,7 @@ export class Hud {
     this.shownScore = this.shownPieces = this.shownPower = -1;
     this.pieceStyle = '';
     this.tut.innerHTML = touch
-      ? '<div><kbd>Left stick</kbd>Move</div><div><kbd>FIRE</kbd>Shoot (auto-aims)</div><div><kbd>DASH</kbd>Dodge</div>'
+      ? '<div><kbd>Left stick</kbd>Move</div><div><kbd>Auto-fire</kbd>Shoots the nearest enemy</div><div><kbd>DASH</kbd>Dodge</div>'
       : '<div><kbd>WASD</kbd>Move</div><div><kbd>Space</kbd>/<kbd>Click</kbd>Shoot (auto-aims)</div><div><kbd>Shift</kbd>Dash</div><div><kbd>P</kbd>Pause</div>';
     this.tut.hidden = true;
     void this.tut.offsetWidth;
