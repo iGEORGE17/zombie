@@ -18,14 +18,14 @@ Upload the zip (or the contents of `dist/`). `index.html` is at the root, every 
 | Cover, landscape | `store/cover-landscape-1920x1080.png` | 1920×1080, 16:9 |
 | Cover, portrait | `store/cover-portrait-800x1200.png` | 800×1200, 2:3 |
 | Cover, square | `store/cover-square-800x800.png` | 800×800, 1:1 |
-| Preview video, landscape | `store/preview-landscape-1920x1080.mp4` | 1080p 16:9, 18 s, no audio, opens on cover |
+| Preview video, landscape | `store/preview-landscape-1920x1080.mp4` | 1080p 16:9, 18 s, no audio, opens on cover, then three staged beats: shotgun vs. the horde, flamethrower, Kane |
 | Preview video, portrait | `store/preview-portrait-1080x1620.mp4` | 1080p 2:3, 18 s, no audio, opens on cover |
 
-Covers show only the title. They are rendered by the game itself (`tools/covers.ts`); the videos are real gameplay recorded with a dev-only autopilot. Regenerate with `npm run media` (or `npm run media -- covers` / `-- videos`); needs Chrome and ffmpeg. The mp4s are not committed.
+Covers show only the title ("Antidote Run" with the "Zombie Outbreak" subtitle): the survivor firing from the middle of a horde closing in from every side, framed tight so it reads at thumbnail size. They are rendered by the game itself (`tools/covers.ts`); the videos are real gameplay recorded with a dev-only autopilot. Regenerate with `npm run media` (or `npm run media -- covers` / `-- videos`); needs Chrome and ffmpeg. The mp4s are not committed.
 
 ## 3. Form answers
 
-- **Title:** Antidote Run (five stages, each unlocked by beating the one before: Dead City, Radio Tower, Quarantine Ward, Harbor Docks, Okoro's Lab)
+- **Title:** Antidote Run: Zombie Outbreak (five stages, each unlocked by beating the one before: Dead City, Radio Tower, Quarantine Ward, Harbor Docks, Okoro's Lab)
 - **Genre / tags:** Shooting, Zombie, Survival, Top-down, Action
 - **Orientation (mobile):** Landscape
 - **Platforms:** Desktop and mobile (keyboard + mouse, touch)

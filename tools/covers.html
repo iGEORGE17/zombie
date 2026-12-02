@@ -2,25 +2,33 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Antidote Run · cover</title>
+  <title>Antidote Run: Zombie Outbreak · cover</title>
   <style>
     html,body{margin:0;height:100%;overflow:hidden;background:#0b0d12}
-    canvas{position:fixed;inset:0;width:100%;height:100%}
-    .title{position:fixed;font-family:"Saira Stencil One",Impact,sans-serif;color:#e6e2d6;line-height:.86;margin:0;font-weight:400;
-      text-shadow:0 .04em .12em rgba(0,0,0,.85)}
-    .title span{color:#5fe3d0;display:block}
-    /* landscape: lower-left; portrait/square: top, centred */
-    body.land .title{left:5vw;bottom:9vh;font-size:11.5vw}
-    body.tall .title,body.square .title{left:0;right:0;top:6vh;text-align:center;font-size:18.5vw}
+    /* A touch more punch than in play, so the art holds up as a small thumbnail on a dark grid. */
+    canvas{position:fixed;inset:0;width:100%;height:100%;filter:contrast(1.15) saturate(1.2) brightness(1.02)}
+    /* Infection creeping in at the edges (the game's own vignette colour). */
+    .rot{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 75% at var(--fx) var(--fy),rgba(0,0,0,0) 55%,rgba(52,96,24,.34) 100%)}
+    body.land{--fx:64%;--fy:53%} body.tall{--fx:50%;--fy:66%} body.square{--fx:55%;--fy:64%}
     .shade{position:fixed;inset:0;pointer-events:none}
-    body.land .shade{background:linear-gradient(90deg,rgba(5,6,9,.88) 0%,rgba(5,6,9,.55) 32%,rgba(5,6,9,0) 55%)}
-    body.tall .shade,body.square .shade{background:linear-gradient(180deg,rgba(5,6,9,.85) 0%,rgba(5,6,9,.3) 36%,rgba(5,6,9,0) 55%)}
+    body.land .shade{background:linear-gradient(90deg,rgba(5,6,9,.9) 0%,rgba(5,6,9,.6) 30%,rgba(5,6,9,0) 50%)}
+    body.tall .shade,body.square .shade{background:linear-gradient(180deg,rgba(5,6,9,.9) 0%,rgba(5,6,9,.55) 30%,rgba(5,6,9,0) 50%)}
+    .title{position:fixed;font-family:"Saira Stencil One",Impact,sans-serif;color:#f1ede2;line-height:.84;margin:0;font-weight:400;
+      /* a thick dark outline plus a soft drop shadow, so the letters read on any part of the art */
+      text-shadow:0 0 .03em #050608,.035em .035em 0 #050608,-.035em .035em 0 #050608,.035em -.035em 0 #050608,-.035em -.035em 0 #050608,0 .07em .16em rgba(0,0,0,.9)}
+    .title span{color:#5fe3d0;display:block}
+    .title small{display:inline-block;margin-top:.32em;font-size:.29em;letter-spacing:.1em;line-height:1;color:#fff;
+      background:#d63a2f;padding:.16em .34em .1em;text-shadow:none;box-shadow:0 .12em .4em rgba(0,0,0,.6)}
+    body.land .title{left:4.2vw;top:50%;transform:translateY(-52%);font-size:12.2vw}
+    body.tall .title,body.square .title{left:0;right:0;top:4.5vh;text-align:center}
+    body.tall .title{font-size:19.5vw} body.square .title{font-size:16vw}
   </style>
 </head>
 <body>
   <canvas id="cv"></canvas>
+  <div class="rot"></div>
   <div class="shade"></div>
-  <h1 class="title">Antidote <span>Run</span></h1>
+  <h1 class="title">Antidote <span>Run</span><small>Zombie Outbreak</small></h1>
   <script type="module" src="./covers.ts"></script>
 </body>
 </html>

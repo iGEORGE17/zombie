@@ -12,7 +12,9 @@ export function makeAutopilot() {
   let replan = 0;
   return (g: Game, input: Input, dt: number) => {
     const p = g.p;
-    const target = g.items.find((i) => i.type === 'piece' || i.type === 'goal') ?? g.zone;
+    // `__hold`: the store-video recorder stages a fight on the spot and wants the bot to stand and shoot.
+    const hold = (globalThis as { __hold?: boolean }).__hold;
+    const target = hold ? null : g.items.find((i) => i.type === 'piece' || i.type === 'goal') ?? g.zone;
 
     replan -= dt;
     if (target && replan <= 0) { flow.compute(g.world.grid, target.x, target.y); replan = 0.5; }

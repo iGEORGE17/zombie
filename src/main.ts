@@ -336,9 +336,10 @@ if (import.meta.env.DEV) {
       let clock = 0;
       Object.assign(window, {
         __autopilot: {
-          /** Start a run already `warp` seconds in, so the horde is up to speed. */
-          start(warp = 0) {
+          /** Start a run already `warp` seconds in, so the horde is up to speed. `zoom` frames the action tighter. */
+          start(warp = 0, zoom = 1) {
             manualClock = true;
+            view = { ...view, z: view.z * zoom };
             game = freshGame();
             state = 'play';
             showScreen(null);

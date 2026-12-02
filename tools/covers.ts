@@ -16,8 +16,9 @@ import { makeLevel } from '../src/world/level';
 
 const q = new URLSearchParams(location.search);
 const w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1;
-const z = Number(q.get('z') ?? 1.6);
-document.body.className = w / h > 1.2 ? 'land' : w / h < 0.85 ? 'tall' : 'square';
+const z = Number(q.get('z') ?? 2.6);
+const aspect = w / h > 1.2 ? 'land' : w / h < 0.85 ? 'tall' : 'square';
+document.body.className = aspect;
 
 const canvas = document.getElementById('cv') as HTMLCanvasElement;
 canvas.width = w * dpr; canvas.height = h * dpr;
@@ -26,49 +27,59 @@ const mini = document.createElement('canvas').getContext('2d')!;
 const rng = mulberry32(7);
 const g = newGame(makeLevel(STAGES[0]), { radio() {}, objective() {}, end() {} }, { diff: DIFFICULTY.standard, rng, fxRng: mulberry32(11) });
 
-// Player on the crossroads at tile (37, 28), firing at a horde coming down the road.
-const P = { x: 37 * T, y: 28 * T };
-const landscape = document.body.className === 'land';
-g.p.x = P.x;
-g.p.y = P.y + (landscape ? 0 : 2.2 * T);
-// Landscape: the title owns the left side, so aim the camera left of the player.
-const focus = landscape ? { x: g.p.x - (w / z) * 0.2, y: g.p.y } : undefined;
+/**
+ * One focal point: the survivor on a crossroads at tile (37, 28), lit by their own muzzle flash, with the
+ * horde closing in from every side (as the pack AI does in play). The title owns the left third on
+ * landscape and the top third on portrait/square, so the camera puts the survivor in the open space.
+ */
+g.p.x = 37 * T; g.p.y = 28 * T;
+const at = { land: [0.64, 0.53], tall: [0.5, 0.66], square: [0.55, 0.64] }[aspect];
+const focus = { x: g.p.x - (at[0] - 0.5) * (w / z), y: g.p.y - (at[1] - 0.5) * (h / z) };
+// Narrow frames pull the ring in so nobody is cut off.
+const k = aspect === 'land' ? 1 : 0.78;
 g.p.inf = 30;
 g.zone = null;
 g.t = 1.2;
 
-const at = (kind: Enemy['kind'], dx: number, dy: number, ang?: number) => {
-  const e = mkEnemy(rng, DIFFICULTY.standard, kind, g.p.x + dx * T, g.p.y + dy * T);
-  e.ang = ang ?? Math.atan2(-dy, -dx);
+const mk = (kind: Enemy['kind'], dx: number, dy: number) => {
+  const e = mkEnemy(rng, DIFFICULTY.standard, kind, g.p.x + dx * k * T, g.p.y + dy * k * T);
+  e.ang = Math.atan2(-dy, -dx) + (rng() - 0.5) * 0.3; // all of them reaching for you
   e.wob = rng() * 6;
   return e;
 };
+// The runner in front is crouched to pounce (red ring): that's who you're shooting.
+const pouncer = mk('runner', 2.1, 0.35);
+pouncer.windup = 0.22;
 g.enemies = [
-  at('walker', 4.2, -1.2), at('walker', 5.4, 0.6), at('runner', 3.1, 0.2), at('brute', 6.8, -0.4),
-  at('walker', 7.6, 1.4), at('walker', 2.4, -3.6), at('runner', -2.8, -3.1), at('walker', -4.4, 1.8),
-  at('walker', 1.2, 4.3), at('scav', -6.2, -2.4),
+  pouncer,
+  mk('brute', 2.9, -1.45), mk('walker', 2.5, 1.55), mk('walker', 0.9, 2.3), mk('walker', -1.4, 2.0),
+  mk('walker', -2.3, 0.3), mk('runner', -1.7, -1.7), mk('walker', 0.15, -2.35), mk('walker', 1.5, -2.35),
 ];
-const hit = g.enemies[2];
+// Wide frames have room for a spitter and a second rank of walkers further out.
+const spit = aspect === 'land' ? mk('spitter', 4.1, 0.7) : null;
+if (spit) g.enemies.push(spit, mk('walker', 4.0, -2.6), mk('walker', 4.6, 2.2));
+const hit = g.enemies[0];
 g.p.ang = Math.atan2(hit.y - g.p.y, hit.x - g.p.x);
 
-// Rounds in flight, a muzzle flash, hit sparks and some blood on the asphalt.
-for (const k of [0.55, 0.78]) {
-  g.bullets.push({ x: g.p.x + (hit.x - g.p.x) * k, y: g.p.y + (hit.y - g.p.y) * k, vx: Math.cos(g.p.ang) * 760, vy: Math.sin(g.p.ang) * 760, life: 1, dmg: 0, from: 'player' });
+// Rounds in flight, a muzzle flash, hit sparks, an acid glob from the spitter and blood on the asphalt.
+for (const f of [0.45, 0.72]) {
+  g.bullets.push({ x: g.p.x + (hit.x - g.p.x) * f, y: g.p.y + (hit.y - g.p.y) * f, vx: Math.cos(g.p.ang) * 760, vy: Math.sin(g.p.ang) * 760, life: 1, dmg: 0, from: 'player' });
 }
-const scav = g.enemies[g.enemies.length - 1];
-const sa = Math.atan2(g.p.y - scav.y, g.p.x - scav.x);
-g.bullets.push({ x: scav.x + Math.cos(sa) * 70, y: scav.y + Math.sin(sa) * 70, vx: Math.cos(sa) * 400, vy: Math.sin(sa) * 400, life: 1, dmg: 0, from: 'enemy' });
-for (let i = 0; i < 9; i++) {
-  const a = rng() * 6.28, d = 4 + rng() * 9;
-  g.fx.push({ x: hit.x + Math.cos(a) * d, y: hit.y + Math.sin(a) * d, vx: 0, vy: 0, life: 0.3, max: 0.5, c: '#6f8a3c', s: 1.5 + rng() * 1.5 });
+if (spit) {
+  const sa = Math.atan2(g.p.y - spit.y, g.p.x - spit.x);
+  g.bullets.push({ x: spit.x + Math.cos(sa) * 30, y: spit.y + Math.sin(sa) * 30, vx: Math.cos(sa) * 230, vy: Math.sin(sa) * 230, life: 1, dmg: 0, inf: 0, acid: true, from: 'enemy' });
+}
+for (let i = 0; i < 12; i++) {
+  const a = rng() * 6.28, d = 4 + rng() * 10;
+  g.fx.push({ x: hit.x + Math.cos(a) * d, y: hit.y + Math.sin(a) * d, vx: 0, vy: 0, life: 0.3, max: 0.5, c: '#8fb04a', s: 1.6 + rng() * 1.8 });
 }
 g.decals = [];
-// Aftermath: two bodies with splats, spent brass, muzzle flash and its light, twin-shot firepower.
+// Aftermath: bodies with splats, spent brass, muzzle flash and its light, twin-shot firepower.
 g.p.power = 2;
 g.p.flash = 0.05;
-flash(g, g.p.x + Math.cos(g.p.ang) * 30, g.p.y + Math.sin(g.p.ang) * 30, 190, 0.07);
-for (const [dx, dy] of [[2.2, 1.6], [-1.6, -2.2]]) {
-  const body = at('walker', dx, dy);
+flash(g, g.p.x + Math.cos(g.p.ang) * 30, g.p.y + Math.sin(g.p.ang) * 30, 230, 0.07);
+for (const [dx, dy] of aspect === 'land' ? [[1.3, 1.1], [-1.2, -1.0], [3.3, -0.2]] : [[-1.2, -1.0]]) {
+  const body = mk('walker', dx, dy);
   const a = Math.atan2(dy, dx);
   addCorpse(g, body, a);
   splat(g, body.x, body.y, a, true, body.r);
@@ -76,16 +87,13 @@ for (const [dx, dy] of [[2.2, 1.6], [-1.6, -2.2]]) {
 for (const c of g.corpses) { c.vx = c.vy = 0; }
 for (let i = 0; i < 6; i++) {
   ejectCasing(g, g.p.x, g.p.y, g.p.ang);
-  const k = g.casings[g.casings.length - 1];
-  k.x += k.vx * 0.08 * (1 + i * 0.25); k.y += k.vy * 0.08 * (1 + i * 0.25); k.vx = k.vy = 0;
+  const c = g.casings[g.casings.length - 1];
+  c.x += c.vx * 0.06 * (1 + i * 0.25); c.y += c.vy * 0.06 * (1 + i * 0.25); c.vx = c.vy = 0;
 }
-g.items = [
-  { type: 'piece', x: g.p.x - 2.6 * T, y: g.p.y + 2.4 * T },
-  { type: 'vial', x: g.p.x + 1.6 * T, y: g.p.y + 2.8 * T },
-  { type: 'ammo', x: g.p.x - 3.2 * T, y: g.p.y - 1.1 * T },
-];
+// A suppressant vial glowing at your feet.
+g.items = [{ type: 'vial', x: g.p.x - 0.9 * T, y: g.p.y + 0.9 * T }];
 
 document.fonts.ready.then(() => {
-  render(canvas.getContext('2d')!, mini, g, { w, h, dpr, z, focus, darkness: 0.5 });
+  render(canvas.getContext('2d')!, mini, g, { w, h, dpr, z, focus, darkness: 0.4 });
   document.body.dataset.ready = '1';
 });

@@ -121,6 +121,7 @@ body.touch #weapon{pointer-events:auto;cursor:pointer}
 .eyebrow{font-size:10px;letter-spacing:.26em;color:var(--blood);text-transform:uppercase}
 h1{font-family:var(--display);font-weight:400;font-size:clamp(44px,10vw,80px);line-height:.88;margin:0;color:var(--ink);text-wrap:balance;letter-spacing:.01em;text-shadow:0 4px 24px rgba(0,0,0,.6)}
 h1 span{color:var(--serum);display:block}
+h1 small{display:block;font-size:.3em;letter-spacing:.14em;color:var(--blood);margin-top:.35em;text-transform:uppercase;line-height:1}
 h2{font-family:var(--display);font-weight:400;font-size:36px;margin:0;letter-spacing:.02em}
 .brief{font-size:13px;line-height:1.6;color:#cfccc2;max-width:62ch;margin:0}
 .brief strong{color:var(--amber);font-weight:600}

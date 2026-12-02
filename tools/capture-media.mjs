@@ -3,7 +3,8 @@
  * Render CrazyGames store media into store/:
  *   covers  - cover-landscape-1920x1080.png, cover-portrait-800x1200.png, cover-square-800x800.png
  *   videos  - preview-landscape-1920x1080.mp4, preview-portrait-1080x1620.mp4 (18 s, no audio,
- *             opening on the static cover, then autopilot gameplay)
+ *             opening on the static cover, then three staged beats played by the autopilot:
+ *             shotgun vs. a horde closing in, the flamethrower through a pack, then Kane)
  *
  * Usage: npm run media [-- covers|videos [landscape|portrait]]
  * Needs Google Chrome (set CHROME_PATH if not in the default macOS location) and ffmpeg for videos.
@@ -22,15 +23,53 @@ const only = process.argv[2];
 const pick = process.argv[3];
 
 const COVERS = [
-  { name: 'cover-landscape-1920x1080', w: 960, h: 540, dsf: 2, z: 1.7 },
-  { name: 'cover-portrait-800x1200', w: 400, h: 600, dsf: 2, z: 1.5 },
-  { name: 'cover-square-800x800', w: 400, h: 400, dsf: 2, z: 1.5 },
+  { name: 'cover-landscape-1920x1080', w: 960, h: 540, dsf: 2, z: 2.9 },
+  { name: 'cover-portrait-800x1200', w: 400, h: 600, dsf: 2, z: 2.3 },
+  { name: 'cover-square-800x800', w: 400, h: 400, dsf: 2, z: 2.3 },
 ];
 const VIDEOS = [
-  { name: 'preview-landscape-1920x1080', w: 960, h: 540, dsf: 2, cover: 'cover-landscape-1920x1080' },
-  { name: 'preview-portrait-1080x1620', w: 720, h: 1080, dsf: 1.5, cover: 'cover-portrait-800x1200' },
+  { name: 'preview-landscape-1920x1080', w: 960, h: 540, dsf: 2, zoom: 1.45, cover: 'cover-landscape-1920x1080' },
+  { name: 'preview-portrait-1080x1620', w: 720, h: 1080, dsf: 1.5, zoom: 1.15, cover: 'cover-portrait-800x1200' },
 ];
 const FPS = 30, COVER_SECONDS = 1, GAMEPLAY_SECONDS = 17, WARP = 75;
+
+/**
+ * Staged beats (start second → in-page setup). Each clears the stage around the player and sets up
+ * one of the game's best moments; the autopilot then plays it out for real.
+ */
+const SETUP = `(async () => {
+  const g = window.__debug.game, T = 32;
+  const { mkEnemy } = await import('/src/game/enemies.ts');
+  const { equipWeapon } = await import('/src/game/player.ts');
+  window.__beat = (kind) => {
+    const p = g.p, w = g.world;
+    // Stand and fight here (the bot ignores the objective), with no stray horde wandering in.
+    g.spawnT = Infinity; window.__hold = true;
+    const clearAround = (x, y, r) => { for (const [ax, ay] of [[r,0],[-r,0],[0,r],[0,-r],[r*.7,r*.7],[-r*.7,r*.7],[r*.7,-r*.7],[-r*.7,-r*.7]]) if (!w.los(x, y, x + ax*T, y + ay*T)) return false; return !w.solidPx(x, y); };
+    const openSpot = (r) => { for (let k = 0; k < 6000; k++) { const x = (4 + (k * 37) % 92) * T + 16, y = (4 + Math.floor(k * 37 / 92) % 92) * T + 16; if (clearAround(x, y, r)) return { x, y }; } return { x: p.x, y: p.y }; };
+    const ring = (kinds, r0, r1) => kinds.forEach((kind, i) => {
+      const a = (i / kinds.length) * 6.283 + 0.3, d = (r0 + ((i * 7) % 5) / 4 * (r1 - r0)) * T;
+      const q = w.snap(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d);
+      if (q) g.enemies.push(mkEnemy(g.rng, g.diff, kind, q.x, q.y));
+    });
+    if (kind === 'horde') {
+      const s = openSpot(6); p.x = s.x; p.y = s.y;
+      g.enemies = g.enemies.filter((e) => e === g.boss);
+      equipWeapon(g, 'shotgun'); p.special.ammo = 60; p.power = 1;
+      ring(['walker','runner','walker','walker','brute','walker','runner','walker','walker','walker','runner','walker'], 4, 7);
+    } else if (kind === 'flame') {
+      equipWeapon(g, 'flamer'); p.special.ammo = 100;
+      ring(['walker','walker','runner','walker','walker','walker','bloater','walker'], 3.5, 6);
+    } else if (kind === 'kane') {
+      const b = g.boss; g.enemies = g.enemies.filter((e) => e === b || e.kind === 'scav');
+      for (let k = 0; k < 24; k++) { const a = k * 0.26, q = w.snap(b.x + Math.cos(a) * 7 * T, b.y + Math.sin(a) * 7 * T); if (q && w.los(q.x, q.y, b.x, b.y)) { p.x = q.x; p.y = q.y; break; } }
+      // Pistol at low firepower, so the fight lasts long enough to show his volleys and a charge.
+      b.alert = true; b.chargeCd = 0.6; p.power = 1; p.special = null;
+    }
+    g.cam.ready = false;
+  };
+})()`;
+const BEATS = [[0, 'horde'], [6.5, 'flame'], [11, 'kane']];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(OUT, { recursive: true });
@@ -88,10 +127,14 @@ try {
       await waitFor('!!window.__autopilot');
       // Difficulty: Standard looks busiest on video.
       await evalJS("document.querySelector('#mode button:nth-child(2)').click()");
-      await evalJS(`window.__autopilot.start(${WARP})`);
+      await evalJS(`window.__autopilot.start(${WARP}, ${v.zoom})`);
+      await evalJS(SETUP);
       const n = FPS * GAMEPLAY_SECONDS;
       for (let f = 0; f < n; f++) {
-        await evalJS(`window.__autopilot.step(${1 / FPS})`);
+        const beat = BEATS.find(([t]) => Math.round(t * FPS) === f);
+        if (beat) await evalJS(`window.__beat('${beat[1]}')`);
+        // Footage, not a balance test: keep enough health that one of Kane's volleys can't end the take.
+        await evalJS(`{ const p = window.__debug.game.p; if (p.hp < 80) p.hp = 80; } window.__autopilot.step(${1 / FPS})`);
         writeFileSync(join(frames, `${String(f).padStart(4, '0')}.jpg`), await shot('jpeg', 92));
         if (f % 60 === 0) process.stdout.write(`\r${v.name}: frame ${f}/${n}`);
       }
