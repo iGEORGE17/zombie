@@ -30,14 +30,14 @@ Covers show only the title ("Antidote Run" with the "Zombie Outbreak" subtitle):
 - **Orientation (mobile):** Landscape
 - **Platforms:** Desktop and mobile (keyboard + mouse, touch)
 - **SDK:** Yes, HTML5 SDK v3
-- **Progress save:** Yes, **Data Module**. Cleared stages, best score, fastest clear and stars per stage and difficulty, plus settings. Written to `localStorage` and the SDK data module; the two are merged when the SDK is ready (`src/save/prefs.ts`).
-- **Ads:** Midgame ad between runs (when the player presses "Retry" or "Next stage" on the end screen). No rewarded ads, no banners.
+- **Progress save:** Yes, **Data Module**. Cleared stages, best score, fastest clear and stars per stage and difficulty, scrap and upgrades, plus settings. Written to `localStorage` and the SDK data module; the two are merged when the SDK is ready (`src/save/prefs.ts`).
+- **Ads:** Midgame ad between runs (when the player presses "Retry" or "Next stage" on the end screen), except the first break of a session, so a new player's first retry is instant. No rewarded ads, no banners.
 - **Login:** None. Guests and CrazyGames users play the same way.
 - **Language:** English
 
 ### Description
 
-> You've been bitten, and the infection climbs every second. Before she vanished, Dr. Ada Okoro split the antidote formula across three journal pages hidden in Lazarus City. Follow the trail page by page, fight through the undead horde and the Ash Crew's armed scavengers, then storm the lab and take the cure from their leader, Kane. Every two Ash Crew you take down powers up your gun, from hot rounds to a triple shot, and you'll want all of it for Kane. Crack open weapon crates for a shotgun, SMG, flamethrower or grenade launcher, and dash through bites, bullets and fire. Grab suppressant vials to hold off the infection and ammo to keep firing; when you run dry, swing the bat. Auto-aim locks onto the nearest threat and on-screen hints always tell you what to do next. Chain kills for a score multiplier, beat the par time and finish with the infection under control to earn all three stars. New to it? Beginner mode gives you a slower horde, 1000 rounds and 12 minutes before you turn.
+> You've been bitten, and the infection climbs every second. Before she vanished, Dr. Ada Okoro split the antidote formula across three journal pages hidden in Lazarus City. Follow the trail page by page, fight through the undead horde and the Ash Crew's armed scavengers, then storm the lab and take the cure from their leader, Kane. Every two Ash Crew you take down powers up your gun, from hot rounds to a triple shot, and you'll want all of it for Kane. Crack open weapon crates for a shotgun, SMG, flamethrower or grenade launcher, and dash through bites, bullets and fire. Grab suppressant vials to hold off the infection and ammo to keep firing; when you run dry, swing the bat. Auto-aim locks onto the nearest threat and on-screen hints always tell you what to do next. Chain kills for a score multiplier, beat the par time and finish with the infection under control to earn all three stars. Every run earns scrap, win or lose, to spend on permanent upgrades: body armour, faster dashes, stronger vials, spare mags and a lighter pack. Your first run each day pays double. On phones you just steer: your survivor fires at the nearest enemy automatically. New to it? Beginner mode gives you a slower horde, 1000 rounds and 12 minutes before you turn.
 
 > Five stages, each with a new threat and its own boss: broadcast the cure from the Radio Tower past the Abomination, recover the original strain from Patient Zero in the Quarantine Ward, fight Vex and his molotov-throwing Torches for the last boat at the rain-soaked Harbor Docks, and face the Matriarch in the fog of Okoro's Lab.
 
@@ -61,6 +61,7 @@ Covers show only the title ("Antidote Run" with the "Zombie Outbreak" subtitle):
 | No external requests besides the SDK | Fonts and music are bundled; only `sdk.crazygames.com` is requested |
 | SDK v3 loaded in `<head>`, `init()` before use | `index.html` (async, so a slow or blocked SDK host can't stall the page), `src/platform/crazygames.ts` waits for it |
 | Game works if the SDK is missing, slow, or `disabled` | Every call is guarded; boot never waits on `init()` |
+| No freezes from runtime errors | Each part of a frame (update, sound, render, HUD) runs guarded and the next frame is scheduled first (`src/core/guard.ts`), so one bad frame can't stop the game |
 | `gameplayStart` on start/resume, `gameplayStop` on pause/death/win/menu, not on focus loss | `src/main.ts` |
 | Midgame ad only at a natural break; game paused + muted during the ad; continues on `adError` | Retry / Next → `platform.midgameAd()`; master bus muted from `adStarted` until `adFinished`/`adError` |
 | `muteAudio` setting honoured | `src/audio/engine.ts` silences the master bus whenever `platform.muted`; the context also suspends while the tab is hidden |
@@ -73,7 +74,7 @@ Covers show only the title ("Antidote Run" with the "Zombie Outbreak" subtitle):
 | AZERTY / other layouts | Uses physical key codes (ZQSD works on AZERTY) |
 | Physics consistent across 60/144/165 Hz | dt-based simulation; particle damping fixed to be dt-based |
 | Readable at 800×450 … 1920×1080 | Checked at 800×450, 907×510, 1280×720, 1920×1080, and 800×450 touch; menu switches to two columns on short frames |
-| Players reach gameplay in ≤ 1 click | One click on "Play" |
+| Players reach gameplay in ≤ 1 click | First visit: none. Stage 1 loads straight in behind "Move to start" and the first key, click or touch starts it. Returning players: one click on "Play" |
 | Mobile: touch controls, safe-area insets, no text selection | Yes |
 | No external links, other branding or third-party ads | None |
 | English | Yes |
