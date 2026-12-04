@@ -253,6 +253,8 @@ body.intro #obj{visibility:hidden}
 #ready span{font-size:13px;color:#d9d5ca}
 #ready kbd{font:600 11px var(--mono);color:var(--ink);border:1px solid rgba(230,226,214,.4);border-radius:3px;padding:1px 5px;background:rgba(12,14,20,.6)}
 body.touch #ready .k-desk,body:not(.touch) #ready .k-touch{display:none}
+body.behind #ready .k-over,body:not(.behind) #ready .k-behind{display:none}
+.pause-card .view-btn{min-width:0;padding:.35em .9em;font-size:13px}
 @keyframes readyPulse{0%,100%{opacity:1}50%{opacity:.75}}
 /* Tall phones: the camera often sits at the map edge with you high on screen; keep the prompt below you, above the stick. */
 @media (orientation:portrait){#ready{top:68%}}

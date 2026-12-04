@@ -114,6 +114,8 @@ export interface Camera {
   x: number; y: number; z: number; kx: number; ky: number; ready: boolean;
   /** Set by the 3D renderer: its screen ↔ ground mapping. Absent: the 2D scale-and-offset (src/game/camera.ts). */
   proj?: Projection;
+  /** Behind-the-shoulder view: the facing (world radians) the 3D camera sits behind. Absent: overhead. */
+  yaw?: number;
 }
 
 /** A body left behind on death: slides back with the hit, settles, then fades. */

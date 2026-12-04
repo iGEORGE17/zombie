@@ -11,6 +11,12 @@ export class Input {
   touchMode = false;
   stick = { id: null as number | null, ox: 0, oy: 0, dx: 0, dy: 0 };
   fireHeld = false;
+  /**
+   * Behind-the-shoulder view: movement is relative to where you face (`yaw`, world radians, turned
+   * by mouse-look), and the gun aims along it. Off: the overhead view's screen-relative controls.
+   */
+  behind = false;
+  yaw = 0;
   /** One-shot requests set by a key/button press and consumed by the next simulation step. */
   dashQueued = false;
   swapQueued = false;
@@ -23,6 +29,11 @@ export class Input {
     if (this.stick.id !== null) { x = this.stick.dx; y = this.stick.dy; }
     const len = Math.hypot(x, y);
     if (len > 1) { x /= len; y /= len; }
+    if (this.behind) {
+      // Up/W is forward along the yaw, right/D strafes to its right
+      const c = Math.cos(this.yaw), s = Math.sin(this.yaw), fwd = -y, side = x;
+      x = c * fwd - s * side; y = s * fwd + c * side;
+    }
     return { x, y, len };
   }
 

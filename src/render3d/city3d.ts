@@ -193,7 +193,7 @@ export function buildCity(level: Level, shadows: boolean): City3D {
     } else props.push(box(26, 22, 26, '#6b5236', { at: [cx, 11, cz] }), box(27, 3, 27, '#4f3c28', { at: [cx, 16, cz] }));
   });
   city.decor.palms.forEach(([x, y], k) => tree(x, y, k + 7));
-  // Lamp posts are thin: they never need cutting away round the survivor, so they get their own mesh.
+  // Lamp posts get their own mesh so store stills can leave them out; in play they cut away like the rest.
   const lamps: THREE.BufferGeometry[] = [];
   for (const L of layers.lights) {
     if (L.kind !== 'lamp') continue;
@@ -206,7 +206,7 @@ export function buildCity(level: Level, shadows: boolean): City3D {
     const g = merge(...list);
     g.scale(1 / T, 1 / T, 1 / T);
     const mat = rigMaterial(false);
-    const m = new THREE.Mesh(keep(g), keep(cut ? occluder(seeThrough(mat)) : mat));
+    const m = new THREE.Mesh(keep(g), keep(occluder(seeThrough(mat))));
     m.castShadow = shadows;
     m.name = cut ? 'props' : 'lamps';
     group.add(m);

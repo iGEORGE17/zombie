@@ -43,9 +43,8 @@ Covers show only the title ("Antidote Run" with the "Zombie Outbreak" subtitle):
 
 ### Controls
 
-> WASD or arrow keys: move
-> Space or hold left mouse button: shoot (auto-aims at the nearest enemy)
-> Mouse: point at an enemy to target it
+> Behind view (default): mouse to look and turn, WASD to move (relative to where you face), click or Space to shoot; aim near a zombie and it locks on
+> Overhead view (switch with View on the menu or pause screen): WASD or arrow keys to move, Space or hold the mouse to shoot (auto-aims), point at an enemy to target it
 > Shift, E or right mouse button: dash (dodge through attacks)
 > Q: swap between the pistol and a special weapon
 > T: switch auto-aim on/off (manual aim follows the mouse)
@@ -70,7 +69,7 @@ Covers show only the title ("Antidote Run" with the "Zombie Outbreak" subtitle):
 | Progress saved | Data module + `localStorage`, merged on SDK ready |
 | `happytime()` used sparingly | Once, on winning |
 | No custom fullscreen button | None |
-| Escape not used | Pause is P only (Escape exits fullscreen on CrazyGames) |
+| Escape not used | Pause is P only (Escape exits fullscreen on CrazyGames). In the behind view the mouse is locked for mouse-look; the browser's Escape releases it and the game pauses |
 | Page doesn't scroll from arrows/space/wheel; no context menu | `src/input/keyboard.ts` |
 | AZERTY / other layouts | Uses physical key codes (ZQSD works on AZERTY) |
 | Physics consistent across 60/144/165 Hz | dt-based simulation; particle damping fixed to be dt-based |

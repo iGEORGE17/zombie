@@ -26,6 +26,7 @@ const readJSON = <T>(raw: string | null, fallback: T): T => {
 
 const KEY = 'antidote-run:difficulty';
 const AIM_KEY = 'antidote-run:aim';
+const VIEW_KEY = 'antidote-run:view';
 const CLEARED_KEY = 'antidote-run:cleared';
 const STAGE_KEY = 'antidote-run:stage';
 const RECORDS_KEY = 'antidote-run:records';
@@ -42,6 +43,11 @@ export const saveDifficulty = (id: DifficultyId) => store.set(KEY, id);
 
 export const loadAimMode = (): AimMode => (store.get(AIM_KEY) === 'manual' ? 'manual' : 'auto');
 export const saveAimMode = (mode: AimMode) => store.set(AIM_KEY, mode);
+
+/** Camera: behind the survivor's shoulder (default) or the overhead view. */
+export type ViewMode = 'behind' | 'overhead';
+export const loadView = (): ViewMode => (store.get(VIEW_KEY) === 'overhead' ? 'overhead' : 'behind');
+export const saveView = (v: ViewMode) => store.set(VIEW_KEY, v);
 
 export interface AudioPrefs { sfx: boolean; music: boolean }
 export function loadAudio(): AudioPrefs {
@@ -142,7 +148,7 @@ export function syncProgress(): boolean {
   const kit = JSON.stringify(mergeSaves(cleanSave(readJSON<unknown>(lk, {})), cleanSave(readJSON<unknown>(platform.dataGet(KIT_KEY), {}))));
   store.set(KIT_KEY, kit);
   // Preferences live on too: copy any the data module has that this device doesn't.
-  for (const k of [KEY, AIM_KEY, STAGE_KEY, AUDIO_KEY]) {
+  for (const k of [KEY, AIM_KEY, VIEW_KEY, STAGE_KEY, AUDIO_KEY]) {
     const v = local.get(k) ?? platform.dataGet(k);
     if (v !== null) store.set(k, v);
   }
