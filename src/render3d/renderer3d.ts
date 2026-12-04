@@ -14,7 +14,7 @@ import { type City3D, buildCity } from './city3d';
 import { FX3D } from './fx3d';
 import { type RigId, heightOf, rigFor } from './models';
 import { type ActorState, InstancedRig, rigMaterial, rootMatrix } from './rig';
-import { CLOSE, FOV, aimCamera, frame3d, projection } from './projection';
+import { FOV, aimCamera, projection } from './projection';
 import { occludee, seeUniforms, silhouette } from './see';
 import { U, rgba, tmp } from './util';
 
@@ -115,9 +115,9 @@ export class Renderer3D {
 
   /** Point the camera like the 2D view: same follow, lead and clamping, then tilt it back. */
   private placeCamera(g: Game, view: View) {
-    const Z = view.z, { ww, wh } = frame3d(view.w / Z, view.h / Z);
+    const Z = view.z, ww = view.w / Z, wh = view.h / Z;
     g.cam.z = Z;
-    updateCamera(g, view, ww, wh); // follow and clamp to the map using the closer view's size
+    updateCamera(g, view, ww, wh);
     const motion = !reducedMotion && !view.attract;
     const sx = (motion ? (Math.random() - 0.5) * g.shake : 0) + (motion ? g.cam.kx : 0);
     const sy = (motion ? (Math.random() - 0.5) * g.shake : 0) + (motion ? g.cam.ky : 0);
@@ -232,13 +232,10 @@ export class Renderer3D {
       u.set(((tmp.v.x + 1) / 2) * bw, ((tmp.v.y + 1) / 2) * bh, rad * this.dpr, -depth);
     };
     const z = g.cam.z;
-    // Low camera: trees and walls well in front of the survivor loom over the bottom of the screen; thin them out
-    if (attract || this.still) seeUniforms.uNear.value.set(0, 0);
-    else seeUniforms.uNear.value.set(this.camDist - 3.5, this.camDist - 7);
     if (attract || this.still) seeUniforms.uSeeA.value.set(0, 0, 0, 0);
-    else set(seeUniforms.uSeeA.value, g.p.x, g.p.y, 22, 120 * z * CLOSE);
+    else set(seeUniforms.uSeeA.value, g.p.x, g.p.y, 22, 105 * z);
     const t = g.p.target;
-    if (t && !t.dead && !attract && !this.still) set(seeUniforms.uSeeB.value, t.x, t.y, 22, (t.r + 34) * z * 1.8 * CLOSE);
+    if (t && !t.dead && !attract && !this.still) set(seeUniforms.uSeeB.value, t.x, t.y, 22, (t.r + 34) * z * 1.8);
     else seeUniforms.uSeeB.value.set(0, 0, 0, 0);
   }
 
