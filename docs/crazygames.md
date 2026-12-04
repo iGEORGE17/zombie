@@ -9,7 +9,7 @@ Developer portal: https://developer.crazygames.com/
 npm run package   # typecheck + build + zip → antidote-run-crazygames.zip
 ```
 
-Upload the zip (or the contents of `dist/`). `index.html` is at the root, every path is relative, and the bundle is about 5.1 MB in 16 files (a 4.9 MB zip), almost all of it the three music tracks.
+Upload the zip (or the contents of `dist/`). `index.html` is at the root, every path is relative, and the bundle is about 5.7 MB in 16 files (a 5.0 MB zip): the three music tracks plus about 740 KB of script (210 KB gzipped), most of it three.js for the 3D renderer.
 
 ## 2. Store media (already in `store/`)
 
@@ -21,7 +21,7 @@ Upload the zip (or the contents of `dist/`). `index.html` is at the root, every 
 | Preview video, landscape | `store/preview-landscape-1920x1080.mp4` | 1080p 16:9, 18 s, no audio, opens on cover, then three staged beats: shotgun vs. the horde, flamethrower, Kane |
 | Preview video, portrait | `store/preview-portrait-1080x1620.mp4` | 1080p 2:3, 18 s, no audio, opens on cover |
 
-Covers show only the title ("Antidote Run" with the "Zombie Outbreak" subtitle): the survivor firing from the middle of a horde closing in from every side, framed tight so it reads at thumbnail size. They are rendered by the game itself (`tools/covers.ts`); the videos are real gameplay recorded with a dev-only autopilot. Regenerate with `npm run media` (or `npm run media -- covers` / `-- videos`); needs Chrome and ffmpeg. The mp4s are not committed.
+Covers show only the title ("Antidote Run" with the "Zombie Outbreak" subtitle): the survivor firing from the middle of a horde closing in from every side, framed tight so it reads at thumbnail size. They are rendered by the game's own 3D renderer (`tools/covers.ts`); the videos are real gameplay recorded with a dev-only autopilot. Regenerate with `npm run media` (or `npm run media -- covers` / `-- videos`); needs Chrome and ffmpeg. The mp4s are not committed.
 
 ## 3. Form answers
 
@@ -56,11 +56,12 @@ Covers show only the title ("Antidote Run" with the "Zombie Outbreak" subtitle):
 
 | Requirement | Status |
 |---|---|
-| Size ≤ 50 MB initial / 250 MB total, ≤ 1500 files | ~5.1 MB, 16 files |
+| Size ≤ 50 MB initial / 250 MB total, ≤ 1500 files (≤ 20 MB for the mobile homepage) | ~5.7 MB, 16 files |
 | Relative paths only | `base: './'`; checked in `dist/index.html` |
 | No external requests besides the SDK | Fonts and music are bundled; only `sdk.crazygames.com` is requested |
 | SDK v3 loaded in `<head>`, `init()` before use | `index.html` (async, so a slow or blocked SDK host can't stall the page), `src/platform/crazygames.ts` waits for it |
 | Game works if the SDK is missing, slow, or `disabled` | Every call is guarded; boot never waits on `init()` |
+| 3D on every device, never a blank screen | three.js renderer (`src/render3d/`). Phones start on the low tier (no shadows, fewer lights, lower pixel ratio) and desktops drop to it after a few seconds under ~40 fps. Without WebGL2, or if the GPU context is lost, the game switches to the original 2D renderer mid-run |
 | No freezes from runtime errors | Each part of a frame (update, sound, render, HUD) runs guarded and the next frame is scheduled first (`src/core/guard.ts`), so one bad frame can't stop the game |
 | `gameplayStart` on start/resume, `gameplayStop` on pause/death/win/menu, not on focus loss | `src/main.ts` |
 | Midgame ad only at a natural break; game paused + muted during the ad; continues on `adError` | Retry / Next → `platform.midgameAd()`; master bus muted from `adStarted` until `adFinished`/`adError` |

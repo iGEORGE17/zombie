@@ -133,17 +133,18 @@ export class Renderer3D {
     // Night: blue-black, sickening to green as the infection climbs; brighter behind the menu.
     // `darkness` (0..1, store art) maps onto the night's ambient level, matching the 2D scale (0.74 in play)
     const base = darkness !== undefined ? 1.45 + (0.74 - darkness) * 2 : attract ? 2.1 : 1.45;
-    this.hemi.intensity = base * (1 - fog * 0.25);
+    this.hemi.intensity = base * (1 - fog * 0.1);
     this.hemi.color.setRGB(0.22 + inf * 0.02, 0.26 + inf * 0.2, 0.42 - inf * 0.15, THREE.SRGBColorSpace);
     this.moon.intensity = attract ? 0.9 : 0.6;
     this.moon.target.position.set(this.camera.position.x, 0, this.camera.position.z - 6);
     // From high on the camera's side, so the faces you see catch a little moonlight
     this.moon.position.set(this.moon.target.position.x - 5, 12, this.moon.target.position.z + 7);
     if (fog > 0) {
-      const c = new THREE.Color().setRGB(0.06 + fog * 0.04, 0.06 + fog * 0.04, 0.09 + fog * 0.05, THREE.SRGBColorSpace);
+      // From overhead, distance fog is nearly even across the screen: a pale violet haze (the 2D fog banks' colour) reads as fog, not just as a darker night.
+      const c = new THREE.Color().setRGB(0.27, 0.26, 0.32, THREE.SRGBColorSpace);
       if (!(this.scene.fog instanceof THREE.FogExp2)) this.scene.fog = new THREE.FogExp2(c, 0);
-      this.scene.fog.color.copy(c); (this.scene.fog as THREE.FogExp2).density = 0.012 + fog * 0.03;
-      this.renderer.setClearColor(c);
+      this.scene.fog.color.copy(c); (this.scene.fog as THREE.FogExp2).density = 0.008 + fog * 0.014;
+      this.renderer.setClearColor(0x15141a);
     } else { this.scene.fog = null; this.renderer.setClearColor(0x07080b); }
 
     // Flashlight from chest height along the aim, and a warm halo round the survivor
