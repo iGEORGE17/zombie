@@ -25,7 +25,7 @@ function nearest(g: Game, type: ItemType): Item | null {
  * What the player should do next. Survival problems win over the objective;
  * otherwise it walks them through the current stage with live distances and directions.
  */
-export function nextHint(g: Game, touch = false, behind = false): Hint {
+export function nextHint(g: Game, touch = false): Hint {
   const p = g.p;
 
   if (p.inf >= 70) {
@@ -50,9 +50,7 @@ export function nextHint(g: Game, touch = false, behind = false): Hint {
       urgent: false,
       text: touch
         ? 'Drag the left stick to move. You fire automatically at the nearest enemy.'
-        : behind
-          ? 'WASD moves, the mouse turns you. Click or hold Space to shoot; aim near a zombie and it locks on.'
-          : 'Move with WASD. Hold Space or the mouse to shoot; auto-aim locks onto the nearest enemy.',
+        : 'Move with WASD. Hold Space or the mouse to shoot; auto-aim locks onto the nearest enemy.',
     };
   }
 

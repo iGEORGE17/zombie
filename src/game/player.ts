@@ -32,28 +32,6 @@ export function pickTarget(g: Game, input: Input): Enemy | null {
   return picked ?? nearest;
 }
 
-/** Behind view: half-angle (rad) of the cone round your facing in which auto-aim helps. */
-export const AHEAD_CONE = 0.45;
-
-/**
- * Behind view, mouse-look: lock onto the enemy closest to where you're looking, inside the cone,
- * in range and in sight. Nothing there: you shoot straight along your facing.
- */
-export function pickAhead(g: Game, yaw: number): Enemy | null {
-  const p = g.p;
-  let best: Enemy | null = null, bs = Infinity;
-  for (const e of g.enemies) {
-    if (e.dead) continue;
-    const d = Math.hypot(e.x - p.x, e.y - p.y);
-    if (d >= PLAYER.autoAimRange) continue;
-    const off = Math.abs(angleDiff(Math.atan2(e.y - p.y, e.x - p.x), yaw));
-    if (off > AHEAD_CONE + Math.atan2(e.r, Math.max(1, d))) continue;
-    const score = off + (d / PLAYER.autoAimRange) * 0.25;
-    if (score < bs && g.world.los(p.x, p.y, e.x, e.y)) { bs = score; best = e; }
-  }
-  return best;
-}
-
 /** The weapon in hand: the special if one is carried and selected, otherwise the pistol. */
 export const weaponInHand = (g: Game): WeaponId | 'pistol' =>
   g.p.special && g.p.useSpecial ? g.p.special.id : 'pistol';
@@ -109,26 +87,14 @@ export function updatePlayer(g: Game, input: Input, dt: number) {
 
   // Aim: auto-aim by default (always on touch); manual mode aims at the cursor.
   const auto = input.touchMode || input.aimMode === 'auto';
-  if (input.behind) {
-    // Mouse-look aims along your facing, with a lock inside a cone ahead. Touch locks the nearest
-    // enemy all round, and the view swings toward it (or toward where you walk).
-    p.target = !auto ? null : input.touchMode ? pickTarget(g, input) : pickAhead(g, input.yaw);
-    p.ang = p.target ? Math.atan2(p.target.y - p.y, p.target.x - p.x) : input.yaw;
-    if (input.touchMode && dt > 0) {
-      const want = p.target ? p.ang : mv.len > 0.2 ? Math.atan2(mv.y, mv.x) : input.yaw;
-      const turn = Math.atan2(Math.sin(want - input.yaw), Math.cos(want - input.yaw));
-      input.yaw += turn * Math.min(1, dt * (p.target ? 3 : 1.6 * mv.len));
-    }
+  p.target = auto ? pickTarget(g, input) : null;
+  if (p.target) {
+    p.ang = Math.atan2(p.target.y - p.y, p.target.x - p.x);
+  } else if (input.touchMode) {
+    if (mv.len > 0.2) p.ang = Math.atan2(mv.y, mv.x);
   } else {
-    p.target = auto ? pickTarget(g, input) : null;
-    if (p.target) {
-      p.ang = Math.atan2(p.target.y - p.y, p.target.x - p.x);
-    } else if (input.touchMode) {
-      if (mv.len > 0.2) p.ang = Math.atan2(mv.y, mv.x);
-    } else {
-      const m = screenToWorld(g.cam, input.mouse.x, input.mouse.y);
-      p.ang = Math.atan2(m.y - p.y, m.x - p.x);
-    }
+    const m = screenToWorld(g.cam, input.mouse.x, input.mouse.y);
+    p.ang = Math.atan2(m.y - p.y, m.x - p.x);
   }
 
   p.cd -= dt;

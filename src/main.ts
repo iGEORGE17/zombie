@@ -22,10 +22,9 @@ import { attachTouch } from './input/touch';
 import { platform } from './platform/crazygames';
 import { measureView, render } from './render/renderer';
 import { Renderer3D, webglAvailable } from './render3d/renderer3d';
-import { attachLook, lockPointer, unlockPointer } from './input/look';
 import {
-  getRecord, isUnlocked, loadAimMode, loadAudio, loadCleared, loadDifficulty, loadRecords, loadStage, loadView, markCleared,
-  loadKit, recordKey, saveAimMode, saveAudio, saveDifficulty, saveKit, saveRun, saveStage, saveView, syncProgress,
+  getRecord, isUnlocked, loadAimMode, loadAudio, loadCleared, loadDifficulty, loadRecords, loadStage, markCleared,
+  loadKit, recordKey, saveAimMode, saveAudio, saveDifficulty, saveKit, saveRun, saveStage, syncProgress,
 } from './save/prefs';
 import { STAGES, type StageDef, nextStage, stageById } from './stages';
 import { Hud } from './ui/hud';
@@ -72,30 +71,8 @@ let r3d: Renderer3D | null = null;
 function fallback2d() {
   r3d = null;
   glCanvas.hidden = true;
-  if (game) { delete game.cam.proj; delete game.cam.yaw; }
-  applyView(); // the flat renderer has no behind view
+  if (game) delete game.cam.proj;
 }
-
-/** Camera: behind the survivor (mouse-look) or overhead. Behind needs the 3D renderer. */
-let viewMode = loadView();
-function applyView() {
-  input.behind = viewMode === 'behind' && !!r3d;
-  document.body.classList.toggle('behind', input.behind);
-  const label = viewMode === 'behind' ? 'Behind' : 'Overhead';
-  $('viewBtn').textContent = `View: ${label}`;
-  $('pViewBtn').textContent = label;
-  for (const id of ['viewBtn', 'pViewBtn']) $(id).hidden = !r3d;
-  if (!input.behind) unlockPointer();
-}
-function toggleView() {
-  viewMode = viewMode === 'behind' ? 'overhead' : 'behind';
-  saveView(viewMode);
-  applyView();
-  if (game) game.cam.ready = false;
-  if (state === 'pause') hud.reset(game, input.touchMode, input.behind); // show the controls for this view
-}
-/** Behind view on a mouse: hold the pointer for mouse-look (call from a click or key press). */
-const wantLock = () => input.behind && !input.touchMode;
 try {
   const ask = new URLSearchParams(location.search).get('r');
   if (ask !== '2d' && webglAvailable()) {
@@ -123,7 +100,6 @@ const hooks: Hooks = {
   objective: (text) => hud.objective(text),
   end: (reason) => {
     state = 'end';
-    unlockPointer();
     input.reset();
     platform.gameplayStop();
     const r = runResult(game, reason);
@@ -149,10 +125,7 @@ const hooks: Hooks = {
 function freshGame(): Game {
   radio.clear();
   radio.hold(STAGE_CARD_MS); // the stage intro comes in once the title card has gone
-  const g = newGame(levelFor(stage), hooks, { diff: DIFFICULTY[difficulty], kit: loadKit().levels });
-  // Start facing the first search zone (north if there is none)
-  input.yaw = g.zone ? Math.atan2(g.zone.y - g.p.y, g.zone.x - g.p.x) : -Math.PI / 2;
-  return g;
+  return newGame(levelFor(stage), hooks, { diff: DIFFICULTY[difficulty], kit: loadKit().levels });
 }
 
 /** Menu selection: remember it and show that stage's city behind the menu. */
@@ -216,10 +189,9 @@ function go() {
   state = 'play';
   showScreen(null);
   showStageCard(stage, game.goal);
-  hud.reset(game, input.touchMode, input.behind);
+  hud.reset(game, input.touchMode);
   hitStop = 0;
   releaseFocus();
-  if (wantLock()) lockPointer(canvas);
   last = performance.now();
   platform.gameplayStart();
   music.play(stage.music ?? 'run');
@@ -247,7 +219,6 @@ function begin() {
 }
 
 function toMenu() {
-  unlockPointer();
   platform.gameplayStop();
   setRain(false);
   state = 'menu';
@@ -263,7 +234,6 @@ function toMenu() {
 function pause(byBlur = false) {
   if (state !== 'play') return;
   state = 'pause';
-  unlockPointer();
   showScreen('pause');
   input.reset();
   music.setMuffled(true);
@@ -276,7 +246,6 @@ function resume() {
   state = 'play';
   showScreen(null);
   releaseFocus();
-  if (wantLock()) lockPointer(canvas);
   music.setMuffled(false);
   setRain(!!game.stage.theme.rain);
   last = performance.now();
@@ -352,7 +321,6 @@ function step(real: number) {
     game.t += real; // lights flicker and items bob behind the menu
   }
   view.dt = real;
-  if (input.behind && state !== 'menu') game.cam.yaw = input.yaw; else delete game.cam.yaw;
   view.attract = state === 'menu';
   view.focus = state === 'menu' ? attractFocus(menuT) : undefined;
   safely('render', () => (r3d ? r3d.render(game, view, ctx, mctx) : render(ctx, mctx, game, view)));
@@ -422,9 +390,6 @@ function boot() {
     else if (e.code === 'ArrowRight') stepStage(1);
   });
   attachPointer(input, canvas);
-  attachLook(input, canvas, () => state === 'play' && wantLock(), () => pause());
-  applyView();
-  for (const id of ['viewBtn', 'pViewBtn']) $(id).onclick = toggleView;
   attachTouch(input, canvas, $('knob'), $('dashBtn'), $('weapon'));
   addEventListener('blur', () => pause(true));
   addEventListener('resize', () => { view = measureView(canvas); });
@@ -468,7 +433,7 @@ boot();
 
 // Dev-only hooks for automated playtests and store-video capture; stripped from production builds.
 if (import.meta.env.DEV) {
-  Object.assign(window, { __debug: { get game() { return game; }, get state() { return state; }, get r3d() { return r3d; }, input, engine, play } });
+  Object.assign(window, { __debug: { get game() { return game; }, get state() { return state; }, get r3d() { return r3d; }, engine, play } });
   if (new URLSearchParams(location.search).has('autopilot')) {
     import('./dev/autopilot').then(({ makeAutopilot }) => {
       const pilot = makeAutopilot();
@@ -483,7 +448,7 @@ if (import.meta.env.DEV) {
             state = 'play';
             showScreen(null);
             showStageCard(stage, game.goal);
-            hud.reset(game, input.touchMode, input.behind);
+            hud.reset(game, input.touchMode);
             platform.gameplayStart();
             game.t = warp;
           },

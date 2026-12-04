@@ -60,8 +60,7 @@
   <!-- First visit: the run is on screen, waiting for the player's first move -->
   <div id="ready" hidden>
     <strong>Move to start</strong>
-    <span class="k-desk k-over"><kbd>WASD</kbd> / <kbd>Arrows</kbd> move &middot; <kbd>Space</kbd> / <kbd>Click</kbd> shoot &middot; <kbd>Shift</kbd> dash</span>
-    <span class="k-desk k-behind"><kbd>WASD</kbd> move &middot; <kbd>Mouse</kbd> look &middot; <kbd>Click</kbd> shoot &middot; <kbd>Shift</kbd> dash</span>
+    <span class="k-desk"><kbd>WASD</kbd> / <kbd>Arrows</kbd> move &middot; <kbd>Space</kbd> / <kbd>Click</kbd> shoot &middot; <kbd>Shift</kbd> dash</span>
     <span class="k-touch">Drag on the left to move &middot; you fire automatically</span>
   </div>
 
@@ -82,7 +81,6 @@
         <div class="menu-row">
           <button class="link" id="howBtn">How to play</button>
           <button class="link kit-link" id="kitBtn">Upgrades<i class="badge" id="kitBadge" hidden></i></button>
-          <button class="link" id="viewBtn" title="Camera: behind the survivor or overhead">View: Behind</button>
           <span class="star-total" id="starTotal" title="Stars earned on every stage and difficulty"></span>
           <span class="spacer"></span>
           <button class="icon-btn toggle" id="musicBtn" aria-label="Music" title="Music"><svg><use href="#i-music"/></svg><svg class="off"><use href="#i-off"/></svg></button>
@@ -112,7 +110,7 @@
       <div class="keys">
         <div><kbd>WASD</kbd>Move (or arrows)</div>
         <div><kbd>Space</kbd>Shoot, or hold the mouse</div>
-        <div><kbd>Mouse</kbd>Behind view: look around. Overhead view: point at an enemy to target it</div>
+        <div><kbd>Mouse</kbd>Point at an enemy to target it</div>
         <div><kbd>Shift</kbd>/<kbd>E</kbd>Dash (or right-click): dodge through attacks</div>
         <div><kbd>Q</kbd>Swap pistol / special weapon</div>
         <div><kbd>T</kbd>Auto-aim on / off</div>
@@ -167,8 +165,6 @@
         <button class="btn ghost" id="pauseMenuBtn">Main menu</button>
       </div>
       <div class="menu-row">
-        <span class="lbl">View</span>
-        <button class="btn ghost view-btn" id="pViewBtn">Behind</button>
         <span class="lbl">Audio</span>
         <button class="icon-btn toggle" id="pMusicBtn" aria-label="Music" title="Music"><svg><use href="#i-music"/></svg><svg class="off"><use href="#i-off"/></svg></button>
         <button class="icon-btn toggle" id="pSfxBtn" aria-label="Sound effects" title="Sound effects"><svg><use href="#i-sound"/></svg><svg class="off"><use href="#i-off"/></svg></button>

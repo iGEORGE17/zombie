@@ -43,18 +43,6 @@ export function aimCamera(cam: THREE.PerspectiveCamera, fx: number, fz: number, 
   return d;
 }
 
-/** Behind-the-shoulder rig, in tiles: back from the survivor, up, out to their right, and where it looks. */
-export const BEHIND = { back: 4.4, up: 2.6, shoulder: 0.65, ahead: 5, lookH: 0.8, fov: 52 };
-
-/** Sit behind and above the survivor at (px, pz) facing `yaw`, over their right shoulder. Returns the distance to them. */
-export function behindCamera(cam: THREE.PerspectiveCamera, px: number, pz: number, yaw: number, shake = { x: 0, y: 0 }) {
-  const fx = Math.cos(yaw), fz = Math.sin(yaw), rx = -fz, rz = fx;
-  cam.position.set(px - fx * BEHIND.back + rx * BEHIND.shoulder + shake.x, BEHIND.up + shake.y * 0.5, pz - fz * BEHIND.back + rz * BEHIND.shoulder);
-  cam.lookAt(px + fx * BEHIND.ahead + rx * BEHIND.shoulder * 0.5, BEHIND.lookH, pz + fz * BEHIND.ahead + rz * BEHIND.shoulder * 0.5);
-  cam.updateMatrixWorld();
-  return Math.hypot(BEHIND.back, BEHIND.up, BEHIND.shoulder);
-}
-
 /** Screen px ↔ world px through a perspective camera; `toWorld` hits the aim plane. */
 export function projection(cam: THREE.Camera, w: number, h: number, miss: () => { x: number; y: number }): Projection {
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -AIM_H);
@@ -67,9 +55,6 @@ export function projection(cam: THREE.Camera, w: number, h: number, miss: () => 
     },
     toScreen(x, y, hh = 0) {
       v.set(x * U, hh * U, y * U).project(cam);
-      // Behind the camera the perspective divide flips the point; mirror it back and push it far
-      // off-screen, so off-screen arrows still point the right way round.
-      if (v.z > 1) { v.x = -v.x * 1e3; v.y = -v.y * 1e3; }
       return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
     },
   };

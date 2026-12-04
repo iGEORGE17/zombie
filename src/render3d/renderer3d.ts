@@ -14,7 +14,7 @@ import { type City3D, buildCity } from './city3d';
 import { FX3D } from './fx3d';
 import { type RigId, heightOf, rigFor } from './models';
 import { type ActorState, InstancedRig, rigMaterial, rootMatrix } from './rig';
-import { BEHIND, CLOSE, FOV, aimCamera, behindCamera, frame3d, projection } from './projection';
+import { CLOSE, FOV, aimCamera, frame3d, projection } from './projection';
 import { occludee, seeUniforms, silhouette } from './see';
 import { U, rgba, tmp } from './util';
 
@@ -55,8 +55,6 @@ export class Renderer3D {
   private player = { x: 0, y: 0 };
   /** Camera to its focus point, in tiles (the depth fade starts past it). */
   private camDist = 20;
-  /** This frame uses the behind-the-shoulder rig. */
-  private behind = false;
   private readonly root = new THREE.Matrix4();
   private readonly state: ActorState = { x: 0, y: 0, ang: 0, r: 0, step: 0, wob: 0, t: 0, hit: 0, windup: 0, phase: 0, dead: false, life: 0, tint: 0 };
   private w = 1; h = 1; private dpr = 1;
@@ -123,15 +121,8 @@ export class Renderer3D {
     const motion = !reducedMotion && !view.attract;
     const sx = (motion ? (Math.random() - 0.5) * g.shake : 0) + (motion ? g.cam.kx : 0);
     const sy = (motion ? (Math.random() - 0.5) * g.shake : 0) + (motion ? g.cam.ky : 0);
-    this.behind = g.cam.yaw !== undefined && !view.attract && !view.focus;
-    const fov = this.behind ? BEHIND.fov : FOV;
-    if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
-    if (this.behind) {
-      this.camDist = behindCamera(this.camera, g.p.x * U, g.p.y * U, g.cam.yaw!, { x: sx * U * 0.5, y: sy * U * 0.5 });
-    } else {
-      const fx = (g.cam.x + ww / 2 + sx) * U, fz = (g.cam.y + wh / 2 + sy) * U;
-      this.camDist = aimCamera(this.camera, fx, fz, ww * U, (wh / 2) * U);
-    }
+    const fx = (g.cam.x + ww / 2 + sx) * U, fz = (g.cam.y + wh / 2 + sy) * U;
+    this.camDist = aimCamera(this.camera, fx, fz, ww * U, (wh / 2) * U);
     if (!this.proj || this.proj.w !== this.w || this.proj.h !== this.h) {
       this.proj = { w: this.w, h: this.h, p: projection(this.camera, this.w, this.h, () => ({ x: this.player.x, y: this.player.y })) };
     }
@@ -156,9 +147,7 @@ export class Renderer3D {
     const fc = hazy ? new THREE.Color().setRGB(0.27, 0.26, 0.32, THREE.SRGBColorSpace) : new THREE.Color(0x07080b);
     if (!(this.scene.fog instanceof THREE.Fog)) this.scene.fog = new THREE.Fog(fc, 1, 2);
     const fade = attract ? 2 : 1; // the menu backdrop shows more of the city
-    let near = this.camDist + (hazy ? 3 - fog * 2 : 6) * fade, far = this.camDist + (hazy ? 12 - fog * 3 : 15) * fade;
-    // Behind the shoulder you look down the street: fade from 8 tiles out, gone by the spawn ring
-    if (this.behind) { near = this.camDist + (hazy ? 5 - fog * 2 : 8); far = this.camDist + (hazy ? 13 - fog * 3 : 17); }
+    const near = this.camDist + (hazy ? 3 - fog * 2 : 6) * fade, far = this.camDist + (hazy ? 12 - fog * 3 : 15) * fade;
     this.scene.fog.color.copy(fc); this.scene.fog.near = near; this.scene.fog.far = far;
     this.renderer.setClearColor(hazy ? 0x15141a : 0x07080b);
 
@@ -245,20 +234,11 @@ export class Renderer3D {
     const z = g.cam.z;
     // Low camera: trees and walls well in front of the survivor loom over the bottom of the screen; thin them out
     if (attract || this.still) seeUniforms.uNear.value.set(0, 0);
-    // Behind the shoulder: anything between the lens and the survivor thins out
-    else if (this.behind) seeUniforms.uNear.value.set(this.camDist - 0.9, this.camDist - 2.6);
     else seeUniforms.uNear.value.set(this.camDist - 3.5, this.camDist - 7);
     if (attract || this.still) seeUniforms.uSeeA.value.set(0, 0, 0, 0);
-    else if (this.behind) {
-      // The survivor fills much of the frame here: size the cut-out from how tall they stand on screen
-      const head = worldToScreen(g.cam, g.p.x, g.p.y, 46), foot = worldToScreen(g.cam, g.p.x, g.p.y, 0);
-      set(seeUniforms.uSeeA.value, g.p.x, g.p.y, 22, Math.max(50, Math.abs(foot.y - head.y) * 0.85));
-    } else set(seeUniforms.uSeeA.value, g.p.x, g.p.y, 22, 120 * z * CLOSE);
+    else set(seeUniforms.uSeeA.value, g.p.x, g.p.y, 22, 120 * z * CLOSE);
     const t = g.p.target;
-    if (t && !t.dead && !attract && !this.still) {
-      const head = worldToScreen(g.cam, t.x, t.y, heightOf(t.kind)), foot = worldToScreen(g.cam, t.x, t.y, 0);
-      set(seeUniforms.uSeeB.value, t.x, t.y, 22, Math.max((t.r + 34) * z * 1.8 * CLOSE * (this.behind ? 0 : 1), Math.abs(foot.y - head.y) * 0.9));
-    }
+    if (t && !t.dead && !attract && !this.still) set(seeUniforms.uSeeB.value, t.x, t.y, 22, (t.r + 34) * z * 1.8 * CLOSE);
     else seeUniforms.uSeeB.value.set(0, 0, 0, 0);
   }
 
@@ -315,11 +295,6 @@ export class Renderer3D {
       }
       ctx.globalAlpha = 1;
     }
-    // Behind the shoulder with a mouse: a crosshair where the gun points, 8 tiles out at chest height
-    if (this.behind && !attract && !document.body.classList.contains('touch')) {
-      const a = worldToScreen(cam, p.x + Math.cos(p.ang) * 8 * T, p.y + Math.sin(p.ang) * 8 * T, 24);
-      crosshair(ctx, a.x, a.y, !!(p.target && !p.target.dead));
-    }
     const t = p.target;
     if (t && !t.dead && !attract) {
       const top = worldToScreen(cam, t.x, t.y, heightOf(t.kind) * 1.02), foot = worldToScreen(cam, t.x, t.y, 0);
@@ -356,15 +331,6 @@ function reticle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number,
     ctx.lineTo(x + sx * (s - k), y + sy * s);
   }
   ctx.stroke();
-}
-
-function crosshair(ctx: CanvasRenderingContext2D, x: number, y: number, locked: boolean) {
-  ctx.strokeStyle = locked ? 'rgba(255,181,71,.95)' : 'rgba(240,236,226,.85)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(x + dx * 5, y + dy * 5); ctx.lineTo(x + dx * 12, y + dy * 12); }
-  ctx.stroke();
-  ctx.fillStyle = ctx.strokeStyle; ctx.fillRect(x - 1, y - 1, 2, 2);
 }
 
 /** Can this browser run the 3D renderer? */
