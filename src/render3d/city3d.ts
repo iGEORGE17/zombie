@@ -186,17 +186,22 @@ export function buildCity(level: Level, shadows: boolean): City3D {
     } else props.push(box(26, 22, 26, '#6b5236', { at: [cx, 11, cz] }), box(27, 3, 27, '#4f3c28', { at: [cx, 16, cz] }));
   });
   city.decor.palms.forEach(([x, y], k) => tree(x, y, k + 7));
+  // Lamp posts are thin: they never need cutting away round the survivor, so they get their own mesh.
+  const lamps: THREE.BufferGeometry[] = [];
   for (const L of layers.lights) {
     if (L.kind !== 'lamp') continue;
-    props.push(tube(1.6, 2.2, 58, '#3c3f47', { at: [L.x, 29, L.y], seg: 5 }));
-    props.push(box(12, 4, 8, '#5a5e68', { at: [L.x, 59, L.y] }));
-    props.push(box(8, 1.5, 5, '#fff1c8', { at: [L.x, 56.6, L.y], glow: 1 }));
+    lamps.push(tube(1.6, 2.2, 58, '#3c3f47', { at: [L.x, 29, L.y], seg: 5 }));
+    lamps.push(box(12, 4, 8, '#5a5e68', { at: [L.x, 59, L.y] }));
+    lamps.push(box(8, 1.5, 5, '#fff1c8', { at: [L.x, 56.6, L.y], glow: 1 }));
   }
-  if (props.length) {
-    const g = merge(...props);
+  for (const [list, cut] of [[props, true], [lamps, false]] as const) {
+    if (!list.length) continue;
+    const g = merge(...list);
     g.scale(1 / T, 1 / T, 1 / T);
-    const m = new THREE.Mesh(keep(g), keep(occluder(seeThrough(rigMaterial(false)))));
+    const mat = rigMaterial(false);
+    const m = new THREE.Mesh(keep(g), keep(cut ? occluder(seeThrough(mat)) : mat));
     m.castShadow = shadows;
+    m.name = cut ? 'props' : 'lamps';
     group.add(m);
   }
 

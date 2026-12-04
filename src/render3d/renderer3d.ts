@@ -46,6 +46,8 @@ export class Renderer3D {
   /** Seconds of slow frames, for dropping to the low tier; `auto` off pins the tier. */
   private slow = 0;
   auto = true;
+  /** Store art: no silhouettes through buildings and no cut-outs (nothing needs finding in a still). */
+  still = false;
   private readonly fx: FX3D;
   private city: City3D | null = null;
   private level: Level | null = null;
@@ -126,10 +128,11 @@ export class Renderer3D {
     g.cam.proj = this.proj.p;
   }
 
-  private lights(g: Game, attract: boolean) {
+  private lights(g: Game, attract: boolean, darkness?: number) {
     const p = g.p, inf = Math.min(1, p.inf / 100), fog = g.stage.theme.fog ?? 0;
     // Night: blue-black, sickening to green as the infection climbs; brighter behind the menu.
-    const base = attract ? 2.1 : 1.45;
+    // `darkness` (0..1, store art) maps onto the night's ambient level, matching the 2D scale (0.74 in play)
+    const base = darkness !== undefined ? 1.45 + (0.74 - darkness) * 2 : attract ? 2.1 : 1.45;
     this.hemi.intensity = base * (1 - fog * 0.25);
     this.hemi.color.setRGB(0.22 + inf * 0.02, 0.26 + inf * 0.2, 0.42 - inf * 0.15, THREE.SRGBColorSpace);
     this.moon.intensity = attract ? 0.9 : 0.6;
@@ -223,10 +226,10 @@ export class Renderer3D {
       u.set(((tmp.v.x + 1) / 2) * bw, ((tmp.v.y + 1) / 2) * bh, rad * this.dpr, -depth);
     };
     const z = g.cam.z;
-    if (attract) seeUniforms.uSeeA.value.set(0, 0, 0, 0);
+    if (attract || this.still) seeUniforms.uSeeA.value.set(0, 0, 0, 0);
     else set(seeUniforms.uSeeA.value, g.p.x, g.p.y, 20, 75 * z);
     const t = g.p.target;
-    if (t && !t.dead && !attract) set(seeUniforms.uSeeB.value, t.x, t.y, 20, (t.r + 30) * z * 1.6);
+    if (t && !t.dead && !attract && !this.still) set(seeUniforms.uSeeB.value, t.x, t.y, 20, (t.r + 30) * z * 1.6);
     else seeUniforms.uSeeB.value.set(0, 0, 0, 0);
   }
 
@@ -254,8 +257,12 @@ export class Renderer3D {
     this.setLevel(g.level);
     const attract = !!view.attract;
     this.placeCamera(g, view);
-    this.lights(g, attract);
+    this.lights(g, attract, view.darkness);
     this.drawActors(g, attract);
+    for (const m of Object.values(this.ghostMats)) m.visible = !this.still;
+    this.fx.lamps = !this.still;
+    const lamps = this.city?.group.getObjectByName('lamps');
+    if (lamps) lamps.visible = !this.still;
     this.fx.update(g, this.camera, attract);
     this.seeThrough(g, attract);
     this.renderer.render(this.scene, this.camera);

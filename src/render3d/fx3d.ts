@@ -111,6 +111,9 @@ export class FX3D {
     return p;
   }
 
+  /** Store stills leave out the lamp heads (they crowd the hero at cover zoom). */
+  lamps = true;
+
   update(g: Game, cam: THREE.Camera, attract: boolean) {
     const t = g.t, rm = reducedMotion;
     const p = g.p;
@@ -143,6 +146,7 @@ export class FX3D {
     }
     for (const L of g.level.layers?.lights ?? []) {
       if (L.kind === 'lamp') {
+        if (!this.lamps) continue;
         // The lamp head itself, glowing (stutters when broken)
         const k = lightLevel(L, t), [r, gg, b] = rgba(`rgb(${L.rgb})`);
         this.billboard(this.glow, cam, L.x, 57, L.y, 34, r * 0.55 * k, gg * 0.55 * k, b * 0.55 * k);
@@ -223,8 +227,8 @@ export class FX3D {
       this.billboard(this.glow, cam, gh.x, 22, gh.y, p.r * 4, a, a * 0.75, a * 0.4);
     }
     for (const fl of g.flashes) {
-      const a = (fl.life / fl.max) * 0.5, [r, gg, b] = rgba(`rgb(${fl.rgb})`);
-      this.billboard(this.glow, cam, fl.x, 20, fl.y, fl.r * 0.9, r * a, gg * a, b * a);
+      const a = (fl.life / fl.max) * 0.3, [r, gg, b] = rgba(`rgb(${fl.rgb})`);
+      this.billboard(this.glow, cam, fl.x, 20, fl.y, Math.min(fl.r * 0.7, 120), r * a, gg * a, b * a);
     }
 
     // Muzzle flashes: flat stars at gun height pointing along the shot

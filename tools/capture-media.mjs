@@ -79,7 +79,7 @@ await server.listen();
 const BASE = 'http://127.0.0.1:5199';
 
 const profile = mkdtempSync(join(tmpdir(), 'ar-chrome-'));
-const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT}`, '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT}`, '--no-first-run', '--no-default-browser-check', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
 let targets;
 for (let i = 0; i < 40 && !targets; i++) { await sleep(500); try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); } catch {} }
 if (!targets) throw new Error('Chrome did not start; set CHROME_PATH');
@@ -123,7 +123,7 @@ try {
       await sleep(500);
       const frames = mkdtempSync(join(tmpdir(), 'ar-frames-'));
       await viewport(v);
-      await send('Page.navigate', { url: `${BASE}/?autopilot` });
+      await send('Page.navigate', { url: `${BASE}/?autopilot&r=high` });
       await waitFor('!!window.__autopilot');
       // Difficulty: Standard looks busiest on video.
       await evalJS("document.querySelector('#mode button:nth-child(2)').click()");

@@ -11,6 +11,7 @@ import { addCorpse, ejectCasing, flash, splat } from '../src/game/fx';
 import { newGame } from '../src/game/state';
 import type { Enemy } from '../src/game/types';
 import { render } from '../src/render/renderer';
+import { Renderer3D, webglAvailable } from '../src/render3d/renderer3d';
 import { STAGES } from '../src/stages';
 import { makeLevel } from '../src/world/level';
 
@@ -93,7 +94,14 @@ for (let i = 0; i < 6; i++) {
 // A suppressant vial glowing at your feet.
 g.items = [{ type: 'vial', x: g.p.x - 0.9 * T, y: g.p.y + 0.9 * T }];
 
+// The 3D renderer unless asked for the flat original (?r=2d) or WebGL is missing.
+const gl = document.getElementById('gl') as HTMLCanvasElement;
+const r3d = q.get('r') !== '2d' && webglAvailable() ? new Renderer3D(gl, 'high', () => {}) : null;
+if (r3d) { r3d.auto = false; r3d.still = true; } else gl.hidden = true;
+
 document.fonts.ready.then(() => {
-  render(canvas.getContext('2d')!, mini, g, { w, h, dpr, z, focus, darkness: 0.4 });
+  const view = { w, h, dpr, z, focus, darkness: 0.4 };
+  if (r3d) r3d.render(g, view, canvas.getContext('2d')!, mini);
+  else render(canvas.getContext('2d')!, mini, g, view);
   document.body.dataset.ready = '1';
 });

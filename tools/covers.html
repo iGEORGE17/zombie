@@ -7,6 +7,7 @@
     html,body{margin:0;height:100%;overflow:hidden;background:#0b0d12}
     /* A touch more punch than in play, so the art holds up as a small thumbnail on a dark grid. */
     canvas{position:fixed;inset:0;width:100%;height:100%;filter:contrast(1.15) saturate(1.2) brightness(1.02)}
+    canvas[hidden]{display:none}
     /* Infection creeping in at the edges (the game's own vignette colour). */
     .rot{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 75% at var(--fx) var(--fy),rgba(0,0,0,0) 55%,rgba(52,96,24,.34) 100%)}
     body.land{--fx:64%;--fy:53%} body.tall{--fx:50%;--fy:66%} body.square{--fx:55%;--fy:64%}
@@ -25,6 +26,7 @@
   </style>
 </head>
 <body>
+  <canvas id="gl"></canvas>
   <canvas id="cv"></canvas>
   <div class="rot"></div>
   <div class="shade"></div>
