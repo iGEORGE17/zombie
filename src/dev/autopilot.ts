@@ -4,6 +4,7 @@
  * Never bundled in production: only imported behind `import.meta.env.DEV`.
  */
 import { FlowField } from '../ai/flowfield';
+import { worldToScreen } from '../game/camera';
 import type { Game } from '../game/types';
 import type { Input } from '../input/input';
 
@@ -31,8 +32,8 @@ export function makeAutopilot() {
       if (d < bd && g.world.los(p.x, p.y, e.x, e.y)) { bd = d; best = e; }
     }
     const aim = best ?? { x: p.x + Math.cos(a ?? p.ang) * 100, y: p.y + Math.sin(a ?? p.ang) * 100 };
-    input.mouse.x = (aim.x - g.cam.x) * g.cam.z;
-    input.mouse.y = (aim.y - g.cam.y) * g.cam.z;
+    const sp = worldToScreen(g.cam, aim.x, aim.y);
+    input.mouse.x = sp.x; input.mouse.y = sp.y;
     input.mouse.down = best !== null;
 
     // Keep the recording alive; this is footage, not a balance test.

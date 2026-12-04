@@ -5,6 +5,7 @@ import type { StageDef } from '../stages';
 import type { Level } from '../world/level';
 import type { KitStats } from './kit';
 import type { Vec, World } from '../world/world';
+import type { Projection } from './camera';
 
 export interface Player {
   x: number; y: number; r: number;
@@ -109,7 +110,11 @@ export interface Decal { x: number; y: number; r: number; c: string; ang?: numbe
 export interface Popup { x: number; y: number; text: string; life: number; max: number; c: string; big?: boolean }
 export interface Zone { x: number; y: number; r: number }
 /** `kx/ky`: recoil kick offset; `ready`: false until the first frame snaps the camera to its target. */
-export interface Camera { x: number; y: number; z: number; kx: number; ky: number; ready: boolean }
+export interface Camera {
+  x: number; y: number; z: number; kx: number; ky: number; ready: boolean;
+  /** Set by the 3D renderer: its screen ↔ ground mapping. Absent: the 2D scale-and-offset (src/game/camera.ts). */
+  proj?: Projection;
+}
 
 /** A body left behind on death: slides back with the hit, settles, then fades. */
 export interface Corpse { kind: EnemyKind; x: number; y: number; r: number; ang: number; tint: number; vx: number; vy: number; life: number; max: number }

@@ -1,5 +1,6 @@
 import { clamp, toMetres } from '../core/math';
 import { reducedMotion } from '../core/env';
+import { worldToScreen } from '../game/camera';
 import type { Game } from '../game/types';
 import type { View } from './renderer';
 
@@ -34,8 +35,8 @@ export function drawScreenFx(ctx: Ctx, g: Game, view: View) {
 export function drawZoneArrow(ctx: Ctx, g: Game, view: View, px: number, py: number) {
   const z = g.zone;
   if (!z) return;
-  const { w: vw, h: vh } = view, { cam } = g, m = 60;
-  const zx = (z.x - cam.x) * cam.z, zy = (z.y - cam.y) * cam.z;
+  const { w: vw, h: vh } = view, m = 60;
+  const { x: zx, y: zy } = worldToScreen(g.cam, z.x, z.y);
   if (zx >= 0 && zy >= 0 && zx <= vw && zy <= vh) return;
 
   const a = Math.atan2(zy - py, zx - px);

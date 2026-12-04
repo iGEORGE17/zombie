@@ -33,7 +33,7 @@ export function measureView(canvas: HTMLCanvasElement): View {
 /** How far (world px) the camera leads toward where you aim. */
 const LEAD = 70;
 
-function updateCamera(g: Game, view: View, ww: number, wh: number) {
+export function updateCamera(g: Game, view: View, ww: number, wh: number) {
   const cam = g.cam, p = g.p;
   const f = view.focus ?? { x: p.x + Math.cos(p.ang) * LEAD, y: p.y + Math.sin(p.ang) * LEAD };
   const tx = clamp(f.x - ww / 2, 0, MW * T - ww), ty = clamp(f.y - wh / 2, 0, MH * T - wh);

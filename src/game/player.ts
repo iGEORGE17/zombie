@@ -2,6 +2,7 @@ import { BAT, DASH, FIREPOWER, FLAMER, GRENADE, GUN, PLAYER, SHORT_RANGE, SPECIA
 import { angleDiff } from '../core/math';
 import { range } from '../core/rng';
 import type { Input } from '../input/input';
+import { screenToWorld } from './camera';
 import { damageEnemy } from './combat';
 import { burst, ejectCasing, flash, shake } from './fx';
 import { addHazard } from './hazards';
@@ -15,8 +16,7 @@ const PICK_RADIUS = 48;
  * otherwise the nearest enemy in range with line of sight.
  */
 export function pickTarget(g: Game, input: Input): Enemy | null {
-  const p = g.p, { cam } = g;
-  const cx = input.mouse.x / cam.z + cam.x, cy = input.mouse.y / cam.z + cam.y;
+  const p = g.p, { x: cx, y: cy } = screenToWorld(g.cam, input.mouse.x, input.mouse.y);
   let nearest: Enemy | null = null, nd = PLAYER.autoAimRange;
   let picked: Enemy | null = null, pd = Infinity;
   for (const e of g.enemies) {
@@ -93,8 +93,8 @@ export function updatePlayer(g: Game, input: Input, dt: number) {
   } else if (input.touchMode) {
     if (mv.len > 0.2) p.ang = Math.atan2(mv.y, mv.x);
   } else {
-    const { cam } = g;
-    p.ang = Math.atan2(input.mouse.y / cam.z + cam.y - p.y, input.mouse.x / cam.z + cam.x - p.x);
+    const m = screenToWorld(g.cam, input.mouse.x, input.mouse.y);
+    p.ang = Math.atan2(m.y - p.y, m.x - p.x);
   }
 
   p.cd -= dt;

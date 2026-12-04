@@ -11,7 +11,10 @@
 html,body{height:100%;margin:0;padding:0;background:var(--night);color:var(--ink);overflow:hidden}
 body{font:14px var(--mono);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #game{position:fixed;inset:0}
-canvas#cv{display:block;width:100%;height:100%;cursor:crosshair}
+canvas#cv,canvas#gl{position:absolute;inset:0;display:block;width:100%;height:100%}
+canvas#cv{cursor:crosshair}
+canvas#gl{pointer-events:none}
+canvas#gl[hidden]{display:none}
 button{font:inherit;color:inherit}
 kbd{font-family:var(--mono);font-size:10px;color:var(--ink);border:1px solid var(--line2);border-bottom-width:2px;padding:0 5px;border-radius:3px;background:#151821}
 

@@ -21,6 +21,7 @@ import { attachPointer } from './input/pointer';
 import { attachTouch } from './input/touch';
 import { platform } from './platform/crazygames';
 import { measureView, render } from './render/renderer';
+import { Renderer3D, webglAvailable } from './render3d/renderer3d';
 import {
   getRecord, isUnlocked, loadAimMode, loadAudio, loadCleared, loadDifficulty, loadRecords, loadStage, markCleared,
   loadKit, recordKey, saveAimMode, saveAudio, saveDifficulty, saveKit, saveRun, saveStage, syncProgress,
@@ -46,6 +47,7 @@ const releaseFocus = () => { if (document.activeElement instanceof HTMLElement) 
 
 const canvas = $<HTMLCanvasElement>('cv');
 const ctx = canvas.getContext('2d')!;
+const glCanvas = $<HTMLCanvasElement>('gl');
 const mctx = $<HTMLCanvasElement>('mm').getContext('2d')!;
 const startBtn = $<HTMLButtonElement>('startBtn');
 const againBtn = $<HTMLButtonElement>('againBtn');
@@ -60,6 +62,27 @@ let difficulty = loadDifficulty();
 let stage: StageDef = loadStage();
 let view = measureView(canvas);
 let game: Game;
+
+/**
+ * 3D unless WebGL2 is missing, it fails to start, its context is lost, or `?r=2d` asks for the original
+ * flat renderer. The 2D canvas stays on top either way (in 3D it carries text, the reticle and screen effects).
+ */
+let r3d: Renderer3D | null = null;
+function fallback2d() {
+  r3d = null;
+  glCanvas.hidden = true;
+  if (game) delete game.cam.proj;
+}
+try {
+  const ask = new URLSearchParams(location.search).get('r');
+  if (ask !== '2d' && webglAvailable()) {
+    r3d = new Renderer3D(glCanvas, ask === 'low' || matchMedia('(pointer:coarse)').matches ? 'low' : 'high', fallback2d);
+  }
+} catch (e) {
+  console.warn('[3D] unavailable, using 2D', e);
+  r3d = null;
+}
+glCanvas.hidden = !r3d;
 let audio = loadAudio();
 
 /** Each stage's city is generated and painted once, on first use. */
@@ -299,7 +322,7 @@ function step(real: number) {
   view.dt = real;
   view.attract = state === 'menu';
   view.focus = state === 'menu' ? attractFocus(menuT) : undefined;
-  safely('render', () => render(ctx, mctx, game, view));
+  safely('render', () => (r3d ? r3d.render(game, view, ctx, mctx) : render(ctx, mctx, game, view)));
 }
 
 function frame(now: number) {
@@ -409,7 +432,7 @@ boot();
 
 // Dev-only hooks for automated playtests and store-video capture; stripped from production builds.
 if (import.meta.env.DEV) {
-  Object.assign(window, { __debug: { get game() { return game; }, get state() { return state; }, engine, play } });
+  Object.assign(window, { __debug: { get game() { return game; }, get state() { return state; }, get r3d() { return r3d; }, engine, play } });
   if (new URLSearchParams(location.search).has('autopilot')) {
     import('./dev/autopilot').then(({ makeAutopilot }) => {
       const pilot = makeAutopilot();
