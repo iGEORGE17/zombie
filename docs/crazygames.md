@@ -76,6 +76,8 @@ Covers show only the title ("Antidote Run" with the "Zombie Outbreak" subtitle):
 | Readable at 800×450 … 1920×1080 | Checked at 800×450, 907×510, 1280×720, 1920×1080, and 800×450 touch; menu switches to two columns on short frames |
 | Players reach gameplay in ≤ 1 click | First visit: none. Stage 1 loads straight in behind "Move to start" and the first key, click or touch starts it. Returning players: one click on "Play" |
 | Mobile: touch controls, safe-area insets, no text selection | Yes |
+| Device type from SDK system info, not touch sniffing | Touch HUD is seeded from `user.systemInfo.device.type` once the SDK is up (`(pointer:coarse)` only as the off-platform fallback); after that, the actual input used switches it |
+| Loading events | `loadingStart` at boot, `loadingStop` once the first screen has painted (sent when the SDK is up in time; the game never waits for it) |
 | No external links, other branding or third-party ads | None |
 | English | Yes |
 | PEGI 12 | Stylised top-down shapes, no realistic gore or language; fits PEGI 12 |
@@ -86,6 +88,10 @@ Covers show only the title ("Antidote Run" with the "Zombie Outbreak" subtitle):
 1. Run the build through the CrazyGames **QA / preview tool** in the developer portal. Check that the SDK logs show `gameplayStart`/`gameplayStop`, and that the midgame ad on "Run it again" pauses the game and resumes it.
 2. Play one run on **Safari** (macOS or iOS): CrazyGames disables games on Safari if they misbehave there.
 3. Toggle the CrazyGames mute setting in the QA tool and check the game goes silent and comes back.
+
+### Resubmitting after a Basic Launch rejection
+
+A game that misses most Basic Launch benchmarks goes back in as a **new game** in the developer portal (with the new title, covers and videos), not as an update. Basic Launch then runs for at least 7 days and 500 plays, or ends after 21 days. It is scored on average playtime, D1 retention, conversion (visits that reach 1 minute of play) and CTR.
 
 ## 6. Credits
 

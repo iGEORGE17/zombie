@@ -15,12 +15,15 @@ interface CrazySDK {
     gameplayStart(): void;
     gameplayStop(): void;
     happytime(): void;
+    loadingStart?(): void;
+    loadingStop?(): void;
     settings: { muteAudio: boolean };
     addSettingsChangeListener(fn: (s: { muteAudio: boolean }) => void): void;
   };
   ad: {
     requestAd(type: 'midgame' | 'rewarded', cb: { adStarted?(): void; adFinished?(): void; adError?(e: AdError): void }): void;
   };
+  user?: { systemInfo?: { device?: { type?: 'desktop' | 'tablet' | 'mobile' } } };
   /** Data module: localStorage-shaped, synced to the player's CrazyGames account when logged in. */
   data?: {
     getItem(key: string): string | null;
@@ -47,6 +50,8 @@ function sdkScriptLoaded(): Promise<CrazySDK | undefined> {
   });
 }
 let playing = false;
+/** Loading phase: 0 not started, 1 loading, 2 done. The SDK is told only if it was up before loading ended. */
+let loading = 0, toldLoading = false;
 let muted = false;
 const muteListeners: ((muted: boolean) => void)[] = [];
 const readyListeners: (() => void)[] = [];
@@ -77,6 +82,7 @@ export const platform = {
       setMuted(sdk.game.settings.muteAudio);
       sdk.game.addSettingsChangeListener((s) => setMuted(s.muteAudio));
       // Player already in a run before the SDK was ready: report it now.
+      if (loading === 1) { safe((s) => s.game.loadingStart?.()); toldLoading = true; }
       if (playing) safe((s) => s.game.gameplayStart());
       for (const fn of readyListeners) { try { fn(); } catch (e) { console.warn(e); } }
     } catch (e) {
@@ -86,6 +92,25 @@ export const platform = {
   },
 
   get active() { return sdk !== null; },
+
+  /** Device type from the SDK's system info, or null off CrazyGames. */
+  get device(): 'desktop' | 'tablet' | 'mobile' | null {
+    let d: 'desktop' | 'tablet' | 'mobile' | null = null;
+    safe((s) => { d = s.user?.systemInfo?.device?.type ?? null; });
+    return d;
+  },
+
+  /** Loading events (for the dashboard's load time and fail rate). Start once at boot, stop when the first screen is up. */
+  loadingStart() {
+    if (loading) return;
+    loading = 1;
+    if (sdk) { safe((s) => s.game.loadingStart?.()); toldLoading = true; }
+  },
+  loadingStop() {
+    if (loading !== 1) return;
+    loading = 2;
+    if (toldLoading) safe((s) => s.game.loadingStop?.());
+  },
 
   /** Called once the SDK is up (never, off CrazyGames). */
   onReady(fn: () => void) {

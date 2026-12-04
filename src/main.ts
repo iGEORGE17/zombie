@@ -318,6 +318,7 @@ function frame(now: number) {
   }
 }
 
+let sawPointer = false;
 function markTouch(on: boolean) {
   if (input.touchMode !== on) input.touchMode = on;
   document.body.classList.toggle('touch', on);
@@ -325,8 +326,12 @@ function markTouch(on: boolean) {
 
 function boot() {
   // SDK resolves in the background; the game never blocks on it (it can be slow or blocked).
+  platform.loadingStart();
   void platform.init();
   platform.onReady(() => {
+    // Device type from the SDK, unless real input has already told us.
+    const dev = platform.device;
+    if (dev && !sawPointer) markTouch(dev !== 'desktop');
     if (syncProgress()) {
       difficulty = loadDifficulty();
       if (state === 'menu') { stage = loadStage(); game = freshGame(); }
@@ -336,8 +341,8 @@ function boot() {
   showStageBrief(stage);
   refreshStagePicker();
   game = freshGame(); // attract mode: a live city behind the menu
-  markTouch(matchMedia('(pointer:coarse)').matches);
-  addEventListener('pointerdown', (e) => markTouch(e.pointerType === 'touch'), { capture: true });
+  markTouch(matchMedia('(pointer:coarse)').matches); // fallback until the SDK reports the device
+  addEventListener('pointerdown', (e) => { sawPointer = true; markTouch(e.pointerType === 'touch'); }, { capture: true });
 
   mountDifficultyPicker(difficulty, (id) => {
     difficulty = id; saveDifficulty(id);
@@ -397,6 +402,7 @@ function boot() {
     music.play('menu');
   }
   requestAnimationFrame(frame);
+  requestAnimationFrame(() => requestAnimationFrame(() => platform.loadingStop())); // after the first screen has painted
 }
 
 boot();
