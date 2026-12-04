@@ -36,3 +36,24 @@ void seeCut(vec4 s) {
   float bayer = mod(f.x * 2.0 + f.y * 3.0 + floor(f.x / 2.0) * 1.5, 4.0) / 4.0 + 0.125;
   if (bayer < k * 0.85) discard;
 }`;
+
+/**
+ * Stencil tags for the silhouette pass: city geometry marks the pixels it covers with 1, characters
+ * reset theirs to 0. A character's silhouette is then drawn only where the city hides it (stencil 1
+ * and further away), never through its own limbs.
+ */
+export function occluder<M extends THREE.Material>(m: M): M {
+  m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp;
+  return m;
+}
+export function occludee<M extends THREE.Material>(m: M): M {
+  m.stencilWrite = true; m.stencilRef = 0; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp;
+  return m;
+}
+/** Flat see-through tint, drawn once per pixel (the first part to land bumps the stencil past 1). */
+export function silhouette(color: number, opacity: number) {
+  return new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity, depthWrite: false, depthFunc: THREE.GreaterDepth, toneMapped: false,
+    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.IncrementStencilOp,
+  });
+}

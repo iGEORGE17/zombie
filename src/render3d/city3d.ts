@@ -3,7 +3,7 @@ import { MH, MW, T, Tile } from '../config';
 import type { Level } from '../world/level';
 import { isSolid } from '../world/world';
 import { ball, box, merge, rigMaterial, tube } from './rig';
-import { seeThrough } from './see';
+import { occluder, seeThrough } from './see';
 import { canvasTexture, rgba } from './util';
 
 /**
@@ -163,9 +163,9 @@ export function buildCity(level: Level, shadows: boolean): City3D {
   }
   const fac = facadeTextures(); keep(fac.map); keep(fac.emissive);
   const plain = keep(plainTexture());
-  const roofMat = keep(seeThrough(new THREE.MeshLambertMaterial({ map: groundTex, lightMap: lm, lightMapIntensity: 1.2 })));
-  const facadeMat = keep(seeThrough(new THREE.MeshLambertMaterial({ map: fac.map, vertexColors: true, emissiveMap: fac.emissive, emissive: 0xffffff, emissiveIntensity: 0.9 })));
-  const plainMat = keep(seeThrough(new THREE.MeshLambertMaterial({ map: plain, vertexColors: true })));
+  const roofMat = keep(occluder(seeThrough(new THREE.MeshLambertMaterial({ map: groundTex, lightMap: lm, lightMapIntensity: 1.2 }))));
+  const facadeMat = keep(occluder(seeThrough(new THREE.MeshLambertMaterial({ map: fac.map, vertexColors: true, emissiveMap: fac.emissive, emissive: 0xffffff, emissiveIntensity: 0.9 }))));
+  const plainMat = keep(occluder(seeThrough(new THREE.MeshLambertMaterial({ map: plain, vertexColors: true }))));
   const blocks = new THREE.Mesh(keep(bb.build()), [roofMat, facadeMat, plainMat]);
   blocks.castShadow = shadows; blocks.receiveShadow = shadows;
   group.add(blocks);
@@ -195,7 +195,7 @@ export function buildCity(level: Level, shadows: boolean): City3D {
   if (props.length) {
     const g = merge(...props);
     g.scale(1 / T, 1 / T, 1 / T);
-    const m = new THREE.Mesh(keep(g), keep(seeThrough(rigMaterial(false))));
+    const m = new THREE.Mesh(keep(g), keep(occluder(seeThrough(rigMaterial(false)))));
     m.castShadow = shadows;
     group.add(m);
   }

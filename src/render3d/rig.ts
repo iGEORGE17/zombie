@@ -114,7 +114,10 @@ export class InstancedRig {
   private readonly counts: number[];
   private readonly pose: Pose = { ...ZERO };
 
-  constructor(readonly def: RigDef, readonly capacity: number, material: THREE.Material, group: THREE.Object3D, shadows: boolean) {
+  private readonly ghosts: THREE.InstancedMesh[] = [];
+
+  /** `ghost`: material for the see-through silhouette where buildings hide it (null: none). */
+  constructor(readonly def: RigDef, readonly capacity: number, material: THREE.Material, group: THREE.Object3D, shadows: boolean, ghost: THREE.Material | null) {
     for (const p of def.parts) {
       const geo = p.geo.clone();
       const f = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
@@ -128,6 +131,13 @@ export class InstancedRig {
       m.castShadow = shadows;
       group.add(m);
       this.meshes.push(m);
+      if (ghost) {
+        const gm = new THREE.InstancedMesh(geo, ghost, capacity);
+        gm.instanceMatrix = m.instanceMatrix; // same transforms, drawn again where hidden
+        gm.count = 0; gm.frustumCulled = false; gm.renderOrder = 10;
+        group.add(gm);
+        this.ghosts.push(gm);
+      }
       this.flash.push(f);
     }
     this.counts = def.parts.map(() => 0);
@@ -162,6 +172,7 @@ export class InstancedRig {
     for (let i = 0; i < this.meshes.length; i++) {
       const m = this.meshes[i];
       m.count = this.counts[i];
+      if (this.ghosts[i]) this.ghosts[i].count = this.counts[i];
       if (m.count) {
         m.instanceMatrix.needsUpdate = true;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -170,7 +181,9 @@ export class InstancedRig {
     }
   }
 
-  dispose() { for (const m of this.meshes) { m.geometry.dispose(); m.removeFromParent(); } }
+  setShadows(on: boolean) { for (const m of this.meshes) m.castShadow = on; }
+
+  dispose() { for (const m of this.meshes) { m.geometry.dispose(); m.removeFromParent(); } for (const g of this.ghosts) g.removeFromParent(); }
 }
 
 /** Root transform: stand at (x, y) facing `ang`, scaled px → tiles, with an optional squash and a corpse's lie-down. */

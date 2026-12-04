@@ -76,7 +76,8 @@ function fallback2d() {
 try {
   const ask = new URLSearchParams(location.search).get('r');
   if (ask !== '2d' && webglAvailable()) {
-    r3d = new Renderer3D(glCanvas, ask === 'low' || matchMedia('(pointer:coarse)').matches ? 'low' : 'high', fallback2d);
+    r3d = new Renderer3D(glCanvas, ask === 'low' || (ask !== 'high' && matchMedia('(pointer:coarse)').matches) ? 'low' : 'high', fallback2d);
+    r3d.auto = ask !== 'high' && ask !== 'low'; // a tier asked for by URL stays put
   }
 } catch (e) {
   console.warn('[3D] unavailable, using 2D', e);

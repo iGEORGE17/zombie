@@ -15,7 +15,7 @@ import { FX3D } from './fx3d';
 import { type RigId, heightOf, rigFor } from './models';
 import { type ActorState, InstancedRig, rigMaterial, rootMatrix } from './rig';
 import { FOV, aimCamera, projection } from './projection';
-import { seeUniforms } from './see';
+import { occludee, seeUniforms, silhouette } from './see';
 import { U, rgba, tmp } from './util';
 
 /**
@@ -41,7 +41,11 @@ export class Renderer3D {
   private readonly pool: PoolLight[] = [];
   private readonly actors = new THREE.Group();
   private readonly rigs = new Map<RigId, InstancedRig>();
-  private readonly rigMat = rigMaterial(true);
+  private readonly rigMat = occludee(rigMaterial(true));
+  private readonly ghostMats = { player: silhouette(0xffb547, 0.6), crew: silhouette(0xff7a66, 0.4), infected: silhouette(0xc4d6a0, 0.32) };
+  /** Seconds of slow frames, for dropping to the low tier; `auto` off pins the tier. */
+  private slow = 0;
+  auto = true;
   private readonly fx: FX3D;
   private city: City3D | null = null;
   private level: Level | null = null;
@@ -52,8 +56,8 @@ export class Renderer3D {
   private w = 1; h = 1; private dpr = 1;
   lost = false;
 
-  constructor(readonly canvas: HTMLCanvasElement, readonly quality: Quality, onLost: () => void) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'high', powerPreference: 'high-performance', alpha: false });
+  constructor(readonly canvas: HTMLCanvasElement, public quality: Quality, onLost: () => void) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'high', powerPreference: 'high-performance', alpha: false, stencil: true });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(0x07080b);
     this.renderer.shadowMap.enabled = quality === 'high';
@@ -98,7 +102,8 @@ export class Renderer3D {
     let r = this.rigs.get(id);
     if (!r) {
       const cap = id === 'player' ? 1 : isBoss(id) ? 8 : isHuman(id) ? 80 : 260;
-      r = new InstancedRig(rigFor(id), cap, this.rigMat, this.actors, this.quality === 'high');
+      const ghost = id === 'player' ? this.ghostMats.player : isHuman(id) ? this.ghostMats.crew : this.ghostMats.infected;
+      r = new InstancedRig(rigFor(id), cap, this.rigMat, this.actors, this.quality === 'high', ghost);
       this.rigs.set(id, r);
     }
     return r;
@@ -225,8 +230,26 @@ export class Renderer3D {
     else seeUniforms.uSeeB.value.set(0, 0, 0, 0);
   }
 
+  /** Slow machine: drop shadows, half the pool lights and the pixel ratio. Shaders rebuild once. */
+  degrade() {
+    if (this.quality === 'low') return;
+    this.quality = 'low';
+    this.renderer.shadowMap.enabled = false;
+    this.torch.castShadow = false;
+    for (const r of this.rigs.values()) r.setShadows(false);
+    this.scene.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
+    for (const { light } of this.pool.splice(3)) light.removeFromParent();
+    this.w = -1; // re-apply the pixel ratio on the next resize
+    console.info('[3D] slow frames: switched to the low tier');
+  }
+
   render(g: Game, view: View, ctx: CanvasRenderingContext2D, mctx: CanvasRenderingContext2D) {
     if (this.lost) return;
+    // Sustained frames slower than ~40 fps while playing: step down a tier
+    if (this.auto && view.dt !== undefined && !view.attract && document.visibilityState === 'visible') {
+      this.slow = view.dt > 0.025 ? this.slow + view.dt : Math.max(0, this.slow - view.dt * 0.5);
+      if (this.slow > 2.5) this.degrade();
+    }
     this.resize(view);
     this.setLevel(g.level);
     const attract = !!view.attract;
@@ -276,6 +299,7 @@ export class Renderer3D {
     this.fx.dispose();
     for (const r of this.rigs.values()) r.dispose();
     this.rigMat.dispose();
+    for (const m of Object.values(this.ghostMats)) m.dispose();
     this.renderer.dispose();
   }
 }
