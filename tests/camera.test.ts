@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { screenToWorld, worldToScreen } from '../src/game/camera';
 import type { Camera } from '../src/game/types';
-import { AIM_H, FOV, aimCamera, projection } from '../src/render3d/projection';
+import { AIM_H, CLOSE, FOV, aimCamera, frame3d, projection } from '../src/render3d/projection';
 import { T } from '../src/config';
 
 const flat = (): Camera => ({ x: 300, y: 200, z: 1.25, kx: 0, ky: 0, ready: true });
@@ -39,9 +39,9 @@ describe('Screen ↔ world mapping', () => {
 
   /** Ground tiles visible straight below the focus, and across the screen at the focus. */
   function reach(w: number, h: number) {
-    const T2 = 32, Z = Math.min(Math.max(Math.min(w, h) / (15 * T2), 0.66), 1.5), ww = w / Z / T2, wh = h / Z / T2;
+    const T2 = 32, Z = Math.min(Math.max(Math.min(w, h) / (15 * T2), 0.66), 1.5), f = frame3d(w / Z, h / Z), ww = f.ww / T2, wh = f.wh / T2;
     const c3 = new THREE.PerspectiveCamera(FOV, w / h, 0.5, 400);
-    aimCamera(c3, 50, 50, ww, wh / 2);
+    aimCamera(c3, 50, 50, ww, wh / 2); // as the renderer frames it
     const r = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
     r.setFromCamera(new THREE.Vector2(0, -1), c3);
     const south = r.ray.intersectPlane(ground, hit)!.z - 50;
@@ -50,7 +50,8 @@ describe('Screen ↔ world mapping', () => {
     return { south, across, ww, wh };
   }
 
-  it('3D: the low camera shows as much ground towards you as the 2D view did, and keeps most of its width', () => {
+  it('3D: the low camera sits CLOSE× nearer than 2D, still showing that share of its reach towards you and most of its width', () => {
+    expect(CLOSE).toBeGreaterThanOrEqual(1);
     for (const [w, h] of [[1280, 720], [800, 450], [844, 390], [390, 844]]) {
       const { south, across, ww, wh } = reach(w, h);
       expect(south).toBeGreaterThanOrEqual(wh / 2 - 0.05);

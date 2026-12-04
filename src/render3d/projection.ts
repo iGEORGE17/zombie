@@ -4,15 +4,21 @@ import type { Projection } from '../game/camera';
 import { U } from './util';
 
 /**
- * Camera angle above the horizon: a low 40° on wide screens, so walls, faces and bodies show their
- * sides, steepening to 52° on tall phone screens (lower, a portrait view would stretch 40 tiles north).
- * Dev builds take `?pitch=NN` to try another angle.
+ * Camera angle above the horizon: a low, street-level 30° on wide screens, steepening to 45° on tall
+ * phone screens (any lower and a portrait view stretches dozens of tiles north).
+ * Dev builds take `?pitch=NN` and `?close=N.N` to try other framings.
  */
-export const PITCH_WIDE = 40, PITCH_TALL = 52, FOV = 34;
-const devPitch = (() => {
+export const PITCH_WIDE = 30, PITCH_TALL = 45, FOV = 34;
+const devParam = (k: string) => {
   if (!import.meta.env?.DEV || typeof location === 'undefined') return NaN;
-  return Number(new URLSearchParams(location.search).get('pitch') ?? NaN);
-})();
+  return Number(new URLSearchParams(location.search).get(k) ?? NaN);
+};
+const devPitch = devParam('pitch'), devClose = devParam('close');
+/** How much closer than the 2D zoom the 3D camera sits: characters this much bigger, this much less ground round you. */
+export const CLOSE = devClose >= 0.5 && devClose <= 3 ? devClose : 1.3;
+
+/** The 3D view's share of the 2D view (world px): `ww` across, `wh` down. */
+export const frame3d = (ww: number, wh: number) => ({ ww: ww / CLOSE, wh: wh / CLOSE });
 export function pitchFor(aspect: number) {
   if (devPitch >= 10 && devPitch <= 89) return THREE.MathUtils.degToRad(devPitch);
   const k = THREE.MathUtils.clamp((aspect - 0.6) / (1.3 - 0.6), 0, 1);

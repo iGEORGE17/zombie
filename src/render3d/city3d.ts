@@ -94,10 +94,10 @@ class BoxBuilder {
 
 /**
  * Building height in tiles: base, plus up to `perShade` by the roof's shade seed and `perSize` per tile
- * of its short side. Kept low enough that the strip a building hides behind it from the 40° camera
- * (about 1.2× its height) stays near two tiles; silhouettes show whoever is in it.
+ * of its short side. Kept low: from the 30° camera a building hides a strip behind it about 1.7× its
+ * height, so this keeps it to two or three tiles; silhouettes show whoever is in it.
  */
-const HEIGHT = { base: 1.35, perShade: 1.05, perSize: 0.06 };
+const HEIGHT = { base: 1.15, perShade: 0.9, perSize: 0.05 };
 
 const hsl = (h: number, s: number, l: number) => {
   const c = new THREE.Color().setHSL(h / 360, s / 100, Math.max(0, Math.min(1, l / 100)), THREE.SRGBColorSpace);

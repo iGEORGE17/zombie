@@ -8,6 +8,8 @@ import * as THREE from 'three';
 export const seeUniforms = {
   uSeeA: { value: new THREE.Vector4() },
   uSeeB: { value: new THREE.Vector4() },
+  /** Foreground fade: geometry nearer the camera than x starts to stipple away, fully (75%) by y. 0,0: off. */
+  uNear: { value: new THREE.Vector2() },
 };
 
 export function seeThrough<M extends THREE.Material>(m: M): M {
@@ -19,23 +21,30 @@ export function seeThrough<M extends THREE.Material>(m: M): M {
       .replace('#include <common>', '#include <common>\nvarying float vSeeZ;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvSeeZ = -mvPosition.z;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vSeeZ;\nuniform vec4 uSeeA;\nuniform vec4 uSeeB;\n' + CUT)
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nseeCut(uSeeA); seeCut(uSeeB);');
+      .replace('#include <common>', '#include <common>\nvarying float vSeeZ;\nuniform vec4 uSeeA;\nuniform vec4 uSeeB;\nuniform vec2 uNear;\n' + CUT)
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nseeCut(uSeeA); seeCut(uSeeB); nearCut();');
   };
   m.customProgramCacheKey = () => `${prevKey()}|see`;
   return m;
 }
 
 const CUT = `
+float bayer4() {
+  vec2 f = mod(floor(gl_FragCoord.xy), 4.0);
+  return mod(f.x * 2.0 + f.y * 3.0 + floor(f.x / 2.0) * 1.5, 4.0) / 4.0 + 0.125;
+}
+void nearCut() {
+  if (uNear.x <= 0.0 || vSeeZ >= uNear.x) return;
+  float k = clamp((uNear.x - vSeeZ) / max(0.001, uNear.x - uNear.y), 0.0, 1.0);
+  if (bayer4() < k * 0.75) discard;
+}
 void seeCut(vec4 s) {
   if (s.z <= 0.0 || vSeeZ >= s.w) return;
   // Taller than wide: at the low camera, walls in front cover a character from feet to well above the head
   vec2 d = (gl_FragCoord.xy - s.xy) / vec2(s.z, s.z * 1.45);
   float k = 1.0 - smoothstep(0.55, 1.0, length(d));
   if (k <= 0.0) return;
-  vec2 f = mod(floor(gl_FragCoord.xy), 4.0);
-  float bayer = mod(f.x * 2.0 + f.y * 3.0 + floor(f.x / 2.0) * 1.5, 4.0) / 4.0 + 0.125;
-  if (bayer < k * 0.85) discard;
+  if (bayer4() < k * 0.85) discard;
 }`;
 
 /**
