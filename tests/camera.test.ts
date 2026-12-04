@@ -29,14 +29,33 @@ describe('Screen ↔ world mapping', () => {
 
   it('3D: the camera looks at the focus from the south, so north is up the screen', () => {
     const w = 1280, h = 720, c3 = new THREE.PerspectiveCamera(FOV, w / h, 0.5, 200);
-    aimCamera(c3, 30, 25, 26);
+    aimCamera(c3, 30, 25, 26, 7.5);
     const p = projection(c3, w, h, () => ({ x: 0, y: 0 }));
     const centre = p.toScreen(30 * T, 25 * T), north = p.toScreen(30 * T, 20 * T), east = p.toScreen(35 * T, 25 * T);
     expect(centre.x).toBeCloseTo(w / 2, 3); expect(centre.y).toBeCloseTo(h / 2, 3);
     expect(north.y).toBeLessThan(centre.y);
     expect(east.x).toBeGreaterThan(centre.x);
-    // About 26 tiles fit across at the focus
-    const left = p.toScreen(17 * T, 25 * T), right = p.toScreen(43 * T, 25 * T);
-    expect(right.x - left.x).toBeCloseTo(w, -1);
+  });
+
+  /** Ground tiles visible straight below the focus, and across the screen at the focus. */
+  function reach(w: number, h: number) {
+    const T2 = 32, Z = Math.min(Math.max(Math.min(w, h) / (15 * T2), 0.66), 1.5), ww = w / Z / T2, wh = h / Z / T2;
+    const c3 = new THREE.PerspectiveCamera(FOV, w / h, 0.5, 400);
+    aimCamera(c3, 50, 50, ww, wh / 2);
+    const r = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+    r.setFromCamera(new THREE.Vector2(0, -1), c3);
+    const south = r.ray.intersectPlane(ground, hit)!.z - 50;
+    const p = projection(c3, w, h, () => ({ x: 0, y: 0 }));
+    const across = (w / (p.toScreen(51 * T, 50 * T).x - p.toScreen(50 * T, 50 * T).x));
+    return { south, across, ww, wh };
+  }
+
+  it('3D: the tilted camera shows about as much ground towards you as the 2D view did, and keeps most of its width', () => {
+    for (const [w, h] of [[1280, 720], [800, 450], [844, 390], [390, 844]]) {
+      const { south, across, ww, wh } = reach(w, h);
+      expect(south).toBeGreaterThanOrEqual(wh / 2 * 0.97); // within 3% of the 2D reach
+      expect(across).toBeLessThanOrEqual(ww + 0.05);
+      expect(across).toBeGreaterThan(ww * 0.75);
+    }
   });
 });
