@@ -53,8 +53,6 @@ export class Renderer3D {
   private level: Level | null = null;
   private proj: { w: number; h: number; p: Projection } | null = null;
   private player = { x: 0, y: 0 };
-  /** Camera to its focus point, in tiles (the depth fade starts past it). */
-  private camDist = 20;
   private readonly root = new THREE.Matrix4();
   private readonly state: ActorState = { x: 0, y: 0, ang: 0, r: 0, step: 0, wob: 0, t: 0, hit: 0, windup: 0, phase: 0, dead: false, life: 0, tint: 0 };
   private w = 1; h = 1; private dpr = 1;
@@ -122,7 +120,7 @@ export class Renderer3D {
     const sx = (motion ? (Math.random() - 0.5) * g.shake : 0) + (motion ? g.cam.kx : 0);
     const sy = (motion ? (Math.random() - 0.5) * g.shake : 0) + (motion ? g.cam.ky : 0);
     const fx = (g.cam.x + ww / 2 + sx) * U, fz = (g.cam.y + wh / 2 + sy) * U;
-    this.camDist = aimCamera(this.camera, fx, fz, ww * U, (wh / 2) * U);
+    aimCamera(this.camera, fx, fz, ww * U);
     if (!this.proj || this.proj.w !== this.w || this.proj.h !== this.h) {
       this.proj = { w: this.w, h: this.h, p: projection(this.camera, this.w, this.h, () => ({ x: this.player.x, y: this.player.y })) };
     }
@@ -141,16 +139,13 @@ export class Renderer3D {
     this.moon.target.position.set(this.camera.position.x, 0, this.camera.position.z - 6);
     // From high on the camera's side, so the faces you see catch a little moonlight
     this.moon.position.set(this.moon.target.position.x - 5, 12, this.moon.target.position.z + 7);
-    // Depth fade: the low camera sees far up the map; past the survivor's distance the city sinks into
-    // the night (or the stage's haze), so the far edge and horde spawns 13+ tiles out stay hidden.
-    const hazy = fog > 0;
-    const fc = hazy ? new THREE.Color().setRGB(0.27, 0.26, 0.32, THREE.SRGBColorSpace) : new THREE.Color(0x07080b);
-    if (!(this.scene.fog instanceof THREE.Fog)) this.scene.fog = new THREE.Fog(fc, 1, 2);
-    const fade = attract ? 2 : 1; // the menu backdrop shows more of the city
-    const near = this.camDist + (hazy ? 3 - fog * 2 : 6) * fade, far = this.camDist + (hazy ? 12 - fog * 3 : 15) * fade;
-    this.scene.fog.color.copy(fc); this.scene.fog.near = near; this.scene.fog.far = far;
-    this.renderer.setClearColor(hazy ? 0x15141a : 0x07080b);
-
+    if (fog > 0) {
+      // From overhead, distance fog is nearly even across the screen: a pale violet haze (the 2D fog banks' colour) reads as fog, not just as a darker night.
+      const c = new THREE.Color().setRGB(0.27, 0.26, 0.32, THREE.SRGBColorSpace);
+      if (!(this.scene.fog instanceof THREE.FogExp2)) this.scene.fog = new THREE.FogExp2(c, 0);
+      this.scene.fog.color.copy(c); (this.scene.fog as THREE.FogExp2).density = 0.008 + fog * 0.014;
+      this.renderer.setClearColor(0x15141a);
+    } else { this.scene.fog = null; this.renderer.setClearColor(0x07080b); }
 
     // Flashlight from chest height along the aim, and a warm halo round the survivor
     this.torch.visible = this.halo.visible = !attract;
@@ -233,9 +228,9 @@ export class Renderer3D {
     };
     const z = g.cam.z;
     if (attract || this.still) seeUniforms.uSeeA.value.set(0, 0, 0, 0);
-    else set(seeUniforms.uSeeA.value, g.p.x, g.p.y, 22, 105 * z);
+    else set(seeUniforms.uSeeA.value, g.p.x, g.p.y, 20, 75 * z);
     const t = g.p.target;
-    if (t && !t.dead && !attract && !this.still) set(seeUniforms.uSeeB.value, t.x, t.y, 22, (t.r + 34) * z * 1.8);
+    if (t && !t.dead && !attract && !this.still) set(seeUniforms.uSeeB.value, t.x, t.y, 20, (t.r + 30) * z * 1.6);
     else seeUniforms.uSeeB.value.set(0, 0, 0, 0);
   }
 

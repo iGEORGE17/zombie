@@ -29,8 +29,7 @@ export function seeThrough<M extends THREE.Material>(m: M): M {
 const CUT = `
 void seeCut(vec4 s) {
   if (s.z <= 0.0 || vSeeZ >= s.w) return;
-  // Taller than wide: at the low camera, walls in front cover a character from feet to well above the head
-  vec2 d = (gl_FragCoord.xy - s.xy) / vec2(s.z, s.z * 1.45);
+  vec2 d = (gl_FragCoord.xy - s.xy) / s.z;
   float k = 1.0 - smoothstep(0.55, 1.0, length(d));
   if (k <= 0.0) return;
   vec2 f = mod(floor(gl_FragCoord.xy), 4.0);

@@ -92,13 +92,6 @@ class BoxBuilder {
   }
 }
 
-/**
- * Building height in tiles: base, plus up to `perShade` by the roof's shade seed and `perSize` per tile
- * of its short side. Kept low enough that the strip a building hides behind it from the 40° camera
- * (about 1.2× its height) stays near two tiles; silhouettes show whoever is in it.
- */
-const HEIGHT = { base: 1.35, perShade: 1.05, perSize: 0.06 };
-
 const hsl = (h: number, s: number, l: number) => {
   const c = new THREE.Color().setHSL(h / 360, s / 100, Math.max(0, Math.min(1, l / 100)), THREE.SRGBColorSpace);
   return [c.r, c.g, c.b];
@@ -153,7 +146,7 @@ export function buildCity(level: Level, shadows: boolean): City3D {
       bb.add(o.x + 0.05, o.y + 0.05, o.x + o.w - 0.05, o.y + o.h - 0.05, 1.1, 2, hsl(o.tint, 38, 22 + o.s * 8));
       continue;
     }
-    const h = HEIGHT.base + o.s * HEIGHT.perShade + Math.min(o.w, o.h) * HEIGHT.perSize;
+    const h = 1.7 + o.s * 1.3 + Math.min(o.w, o.h) * 0.08;
     bb.add(o.x, o.y, o.x + o.w, o.y + o.h, h, 1, hsl(hue, sat * 0.7, (base + o.s * 7) * 1.6 + 8));
   }
   const wallRgb = rgba(theme.wall[0]).slice(0, 3), fenceRgb = rgba(theme.fence ?? '#8a9198').slice(0, 3);
