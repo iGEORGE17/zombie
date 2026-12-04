@@ -28,8 +28,8 @@ const COVERS = [
   { name: 'cover-square-800x800', w: 400, h: 400, dsf: 2, z: 2.3 },
 ];
 const VIDEOS = [
-  { name: 'preview-landscape-1920x1080', w: 960, h: 540, dsf: 2, zoom: 1.12, cover: 'cover-landscape-1920x1080' },
-  { name: 'preview-portrait-1080x1620', w: 720, h: 1080, dsf: 1.5, zoom: 0.9, cover: 'cover-portrait-800x1200' },
+  { name: 'preview-landscape-1920x1080', w: 960, h: 540, dsf: 2, zoom: 1.45, cover: 'cover-landscape-1920x1080' },
+  { name: 'preview-portrait-1080x1620', w: 720, h: 1080, dsf: 1.5, zoom: 1.15, cover: 'cover-portrait-800x1200' },
 ];
 const FPS = 30, COVER_SECONDS = 1, GAMEPLAY_SECONDS = 17, WARP = 75;
 
