@@ -11,6 +11,7 @@ import { addCorpse, ejectCasing, flash, splat } from '../src/game/fx';
 import { newGame } from '../src/game/state';
 import type { Enemy } from '../src/game/types';
 import { render } from '../src/render/renderer';
+import { CLOSE } from '../src/render3d/projection';
 import { Renderer3D, webglAvailable } from '../src/render3d/renderer3d';
 import { STAGES } from '../src/stages';
 import { makeLevel } from '../src/world/level';
@@ -100,7 +101,8 @@ const r3d = q.get('r') !== '2d' && webglAvailable() ? new Renderer3D(gl, 'high',
 if (r3d) { r3d.auto = false; r3d.still = true; } else gl.hidden = true;
 
 document.fonts.ready.then(() => {
-  const view = { w, h, dpr, z, focus, darkness: 0.4 };
+  // The 3D camera sits CLOSE× nearer than the 2D zoom; undo that so `z` frames the same patch of street.
+  const view = { w, h, dpr, z: r3d ? z / CLOSE : z, focus, darkness: 0.4 };
   if (r3d) r3d.render(g, view, canvas.getContext('2d')!, mini);
   else render(canvas.getContext('2d')!, mini, g, view);
   document.body.dataset.ready = '1';
