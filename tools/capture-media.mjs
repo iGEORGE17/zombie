@@ -92,7 +92,7 @@ ws.addEventListener('message', (ev) => {
   if (m.method === 'Runtime.exceptionThrown') console.error('page error:', m.params.exceptionDetails.exception?.description);
 });
 /** CDP call with a time limit, so a hung page fails loudly instead of stalling the run forever. */
-const send = (method, params = {}, timeoutMs = 30000) => new Promise((resolve, reject) => {
+const send = (method, params = {}, timeoutMs = 120000) => new Promise((resolve, reject) => {
   const i = ++id;
   const timer = setTimeout(() => { pending.delete(i); reject(new Error(`CDP ${method} timed out after ${timeoutMs / 1000}s`)); }, timeoutMs);
   pending.set(i, (m) => { clearTimeout(timer); resolve(m); });
