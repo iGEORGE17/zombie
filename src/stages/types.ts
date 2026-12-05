@@ -38,6 +38,10 @@ export interface Theme {
   build?: 'concrete' | 'zinc' | 'mud' | 'huts';
   /** Fog/haze colour "r,g,b" in 3D (default a pale violet night mist): harmattan dust, creek mist. */
   fogRgb?: string;
+  /** Roadside kiosks, umbrella stalls and generators along the pavements (3D). */
+  stalls?: boolean;
+  /** Boats on the water: motor launches (port) or dugout canoes (creeks). */
+  boats?: 'launch' | 'canoe';
   /** How the goal block is drawn. */
   compound: 'lab' | 'tower' | 'hospital' | 'dock' | 'bunker';
   /** Weather: rain streaks and ambience; fog (0..1) thickens the dark and shortens your light. */

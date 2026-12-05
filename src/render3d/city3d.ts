@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RepeatWrapping } from 'three';
 import { MH, MW, T, Tile } from '../config';
 import type { Level } from '../world/level';
-import { isSolid } from '../world/world';
+import { isRoad, isSolid } from '../world/world';
 import { ball, box, merge, rigMaterial, tube } from './rig';
 import { occluder, seeThrough } from './see';
 import { canvasTexture, rgba } from './util';
@@ -339,6 +339,78 @@ export function buildCity(level: Level, shadows: boolean): City3D {
     } else props.push(box(26, 22, 26, '#6b5236', { at: [cx, 11, cz] }), box(27, 3, 27, '#4f3c28', { at: [cx, 16, cz] }));
   });
   city.decor.palms.forEach(([x, y], k) => palm(x, y, k + 7));
+  // Vehicles: the wrecks on the roads, as yellow danfo buses, kekes or plain cars
+  const place = (parts: THREE.BufferGeometry[], x: number, z: number, ang: number) => {
+    const g = merge(...parts);
+    g.rotateY(-ang); g.translate(x, 0, z);
+    props.push(g);
+  };
+  for (const c of layers.cars) {
+    const col = new THREE.Color(); col.setStyle(c.color, THREE.SRGBColorSpace);
+    const hsv = { h: 0, s: 0, l: 0 }; col.getHSL(hsv, THREE.SRGBColorSpace);
+    const kind = hsv.h > 0.09 && hsv.h < 0.16 && hsv.s > 0.5 ? 'danfo' : hsv.h > 0.25 && hsv.h < 0.45 && hsv.s > 0.25 ? 'keke' : 'car';
+    const b = c.burnt, paint = b ? '#2a221c' : c.color, dark = b ? '#100c0a' : '#1a2230', tyre = '#141414';
+    const wheels = (xs: number[], zs: number[], r: number) => xs.flatMap((x) => zs.map((z) => tube(r, r, 3, tyre, { at: [x, r, z], rot: [Math.PI / 2, 0, 0], seg: 8 })));
+    if (kind === 'danfo') {
+      // The Lagos yellow minibus: boxy body, black bands, a long strip of windows, a sliding door
+      place([
+        box(42, 14, 18, paint, { at: [0, 12, 0] }), box(38, 3, 17, b ? '#1d1712' : '#c99a1c', { at: [-1, 20.5, 0] }),
+        box(42.4, 1.8, 18.4, '#151515', { at: [0, 8, 0] }), box(42.4, 1.8, 18.4, '#151515', { at: [0, 12.5, 0] }),
+        box(30, 5, 18.6, dark, { at: [-4, 16, 0] }), box(1, 6, 15, dark, { at: [21.2, 15.5, 0] }),
+        box(10, 9, 18.7, b ? '#1a1410' : '#b8891a', { at: [6, 10, 0] }),
+        ...(b ? [] : [box(1, 2.5, 3, '#f0e2b0', { at: [21.3, 9, -6], glow: 0.6 }), box(1, 2.5, 3, '#f0e2b0', { at: [21.3, 9, 6], glow: 0.6 })]),
+        ...wheels([-13, 13], [-9, 9], 4),
+      ], c.x, c.y, c.ang);
+    } else if (kind === 'keke') {
+      // Keke tricycle: small cab, canopy on posts, one wheel in front
+      place([
+        box(18, 9, 12, paint, { at: [-2, 8, 0] }), box(20, 1.6, 14, b ? '#1d1712' : '#d9a521', { at: [-1, 21, 0] }),
+        tube(0.6, 0.6, 9, '#202020', { at: [7, 16.5, -6] }), tube(0.6, 0.6, 9, '#202020', { at: [7, 16.5, 6] }),
+        tube(0.6, 0.6, 9, '#202020', { at: [-9, 16.5, -6] }), tube(0.6, 0.6, 9, '#202020', { at: [-9, 16.5, 6] }),
+        tube(3, 3, 2, tyre, { at: [10, 3, 0], rot: [Math.PI / 2, 0, 0], seg: 8 }), ...wheels([-8], [-6.5, 6.5], 3),
+      ], c.x, c.y, c.ang);
+    } else {
+      place([
+        box(32, 8, 16, paint, { at: [0, 7, 0] }), box(16, 7, 14, dark, { at: [-2, 14, 0] }), box(14, 1.5, 13, paint, { at: [-2, 18, 0] }),
+        ...wheels([-10, 10], [-8, 8], 3.5),
+      ], c.x, c.y, c.ang);
+    }
+  }
+
+  // Street life on the pavements next to buildings: kiosks, umbrella stalls and generators
+  if (theme.stalls) {
+    const AWNING = ['#b8442e', '#2f6a9a', '#3f8a4a', '#d08a2a', '#7a3a8a'];
+    for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) {
+      if (tile(x, y) !== Tile.Ground || isRoad(x, y)) continue;
+      const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => tile(x + dx, y + dy) === Tile.Building);
+      const hash = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+      if (!nb || hash % 6 !== 0) continue;
+      // Back against the building, facing the street
+      const cx = (x + 0.5 + nb[0] * 0.18) * T, cz = (y + 0.5 + nb[1] * 0.18) * T, face = Math.atan2(-nb[1], -nb[0]), col = AWNING[hash % AWNING.length];
+      const kind = (hash >> 4) % 3;
+      if (kind === 0) {
+        place([box(14, 16, 18, '#6b5a44', { at: [0, 8, 0] }), box(4, 1.5, 19, '#3a2e22', { at: [7, 9, 0] }), box(10, 1.5, 22, col, { at: [10, 18, 0], rot: [0, 0, -0.35] }),
+          box(3, 4, 4, '#d9a521', { at: [8, 11.5, -5] }), box(3, 5, 3, '#c0392b', { at: [8, 12, 2] })], cx, cz, face);
+      } else if (kind === 1) {
+        place([tube(0.8, 0.8, 20, '#2a2a2a', { at: [4, 10, 0] }), tube(1, 15, 5, col, { at: [4, 21, 0], seg: 10 }),
+          box(10, 7, 12, '#5a4632', { at: [4, 3.5, 0] }), box(3, 3, 3, '#e0c060', { at: [4, 8.5, -2] })], cx, cz, face);
+      } else {
+        place([box(10, 7, 8, '#c9a227', { at: [2, 3.5, 0] }), box(10.4, 1, 8.4, '#2a2a2a', { at: [2, 7, 0] }), tube(0.6, 0.6, 5, '#3a3a3a', { at: [-2, 9, 2] })], cx, cz, face);
+      }
+    }
+  }
+
+  // Boats on the water: white motor launches at the port, dugout canoes in the creeks
+  for (const bt of city.decor.boats) {
+    const x = bt.x * T, z = bt.y * T;
+    if (theme.boats === 'canoe') {
+      place([tube(5, 5, 50, '#5a4028', { at: [0, 2.5, 0], rot: [0, 0, Math.PI / 2], seg: 8 }), box(40, 2, 7, '#2e2014', { at: [0, 5.2, 0] }),
+        box(2, 1, 12, '#4a3420', { at: [8, 5.5, 0] }), box(2, 1, 12, '#4a3420', { at: [-8, 5.5, 0] })], x, z, bt.rot);
+    } else if (theme.boats === 'launch') {
+      place([box(52, 7, 18, '#c9c4b6', { at: [0, 3.5, 0] }), box(16, 8, 13, '#3a6a9a', { at: [-4, 11, 0] }), box(16.4, 2, 13.4, '#d9d4c6', { at: [-4, 15.5, 0] })], x, z, bt.rot);
+    }
+  }
+
   // Lamp posts are thin: they never need cutting away round the survivor, so they get their own mesh.
   const lamps: THREE.BufferGeometry[] = [];
   for (const L of layers.lights) {

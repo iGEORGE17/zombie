@@ -36,6 +36,7 @@ export const RADIO_TOWER: StageDef = {
     props: 'trees',
     build: 'zinc',
     compound: 'tower',
+    stalls: true,
     goalRgb: '255,90,70',
     mini: {
       ground: [40, 38, 36], road: [24, 23, 22], building: [86, 78, 70], park: [44, 40, 32],

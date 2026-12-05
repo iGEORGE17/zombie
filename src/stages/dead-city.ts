@@ -36,6 +36,7 @@ export const DEAD_CITY: StageDef = {
     props: 'palms',
     build: 'concrete',
     compound: 'lab',
+    stalls: true,
     goalRgb: '95,227,208',
     mini: {
       ground: [38, 41, 52], road: [24, 26, 33], building: [78, 84, 98], park: [30, 52, 36],

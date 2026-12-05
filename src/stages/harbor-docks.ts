@@ -36,6 +36,8 @@ export const HARBOR_DOCKS: StageDef = {
     props: 'palms',
     build: 'concrete',
     compound: 'dock',
+    stalls: true,
+    boats: 'launch',
     goalRgb: '120,190,255',
     rain: true,
     water: ['#0e1824', 'rgba(150,190,235,.12)'],

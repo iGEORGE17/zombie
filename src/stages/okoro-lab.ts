@@ -36,6 +36,7 @@ export const OKORO_LAB: StageDef = {
     build: 'huts',
     fogRgb: '118,138,128',
     compound: 'bunker',
+    boats: 'canoe',
     goalRgb: '200,140,255',
     fog: 0.55,
     roads: 'dirt',

@@ -13,6 +13,8 @@ export interface Layers {
   /** 1 px per tile minimap base. */
   mini: HTMLCanvasElement;
   lights: LevelLight[];
+  /** Wrecked vehicles painted on the roads (the 3D renderer stands a model on each). */
+  cars: { x: number; y: number; ang: number; color: string; burnt: boolean }[];
 }
 
 type Ctx = CanvasRenderingContext2D;
@@ -28,6 +30,7 @@ export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: num
   ground.height = MH * T;
   const g = ground.getContext('2d')!;
   const lights: LevelLight[] = [];
+  const cars: Layers['cars'] = [];
   const tile = (x: number, y: number) => (x < 0 || y < 0 || x >= MW || y >= MH ? Tile.Wall : grid[y * MW + x]);
   /** Open street (not water, deck, fence or a hall built over the road). */
   const road = (x: number, y: number) => tile(x, y) === Tile.Ground && isRoad(x, y);
@@ -201,6 +204,7 @@ export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: num
     const cx = x * T + T / 2, cy = y * T + T / 2, tilt = range(r, -0.6, 0.6) + (r() < 0.5 ? Math.PI / 2 : 0);
     const burning = r() < 0.22;
     drawCar(g, cx, cy, tilt, burning ? '#1b1715' : theme.cars[k % theme.cars.length], burning);
+    cars.push({ x: cx, y: cy, ang: tilt, color: theme.cars[k % theme.cars.length], burnt: burning });
     if (burning) lights.push({ x: cx, y: cy, r: 150, rgb: '255,130,50', kind: 'fire', seed: r() * 100 });
   }
 
@@ -324,7 +328,7 @@ export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: num
   }
   m.putImageData(img, 0, 0);
 
-  return { ground, mini, lights };
+  return { ground, mini, lights, cars };
 }
 
 function seg(g: Ctx, x0: number, y0: number, x1: number, y1: number) {
