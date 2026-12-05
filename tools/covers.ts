@@ -91,6 +91,8 @@ for (let i = 0; i < 6; i++) {
   const c = g.casings[g.casings.length - 1];
   c.x += c.vx * 0.06 * (1 + i * 0.25); c.y += c.vy * 0.06 * (1 + i * 0.25); c.vx = c.vy = 0;
 }
+// A yellow danfo bus abandoned on the street beside you: it's Lagos (3D renderer only; 2D paints its own wrecks).
+g.level.layers?.cars.push({ x: g.p.x - 3.1 * T * k, y: g.p.y - 0.55 * T, ang: 0.12, color: '#d9a521', burnt: false });
 // A suppressant vial glowing at your feet.
 g.items = [{ type: 'vial', x: g.p.x - 0.9 * T, y: g.p.y + 0.9 * T }];
 

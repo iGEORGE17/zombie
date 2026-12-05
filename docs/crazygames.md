@@ -9,7 +9,7 @@ Developer portal: https://developer.crazygames.com/
 npm run package   # typecheck + build + zip → antidote-run-crazygames.zip
 ```
 
-Upload the zip (or the contents of `dist/`). `index.html` is at the root, every path is relative, and the bundle is about 5.7 MB in 16 files (a 5.0 MB zip): the three music tracks plus about 740 KB of script (210 KB gzipped), most of it three.js for the 3D renderer.
+Upload the zip (or the contents of `dist/`). `index.html` is at the root, every path is relative, and the bundle is about 3.6 MB in 16 files: the three Afrobeat tracks (2.7 MB) plus about 750 KB of script (210 KB gzipped), most of it three.js for the 3D renderer.
 
 ## 2. Store media (already in `store/`)
 
@@ -56,7 +56,7 @@ Covers show only the title ("Antidote Run" with the "Zombie Outbreak" subtitle):
 
 | Requirement | Status |
 |---|---|
-| Size ≤ 50 MB initial / 250 MB total, ≤ 1500 files (≤ 20 MB for the mobile homepage) | ~5.7 MB, 16 files |
+| Size ≤ 50 MB initial / 250 MB total, ≤ 1500 files (≤ 20 MB for the mobile homepage) | ~3.6 MB, 16 files |
 | Relative paths only | `base: './'`; checked in `dist/index.html` |
 | No external requests besides the SDK | Fonts and music are bundled; only `sdk.crazygames.com` is requested |
 | SDK v3 loaded in `<head>`, `init()` before use | `index.html` (async, so a slow or blocked SDK host can't stall the page), `src/platform/crazygames.ts` waits for it |
