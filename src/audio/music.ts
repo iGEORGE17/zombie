@@ -1,13 +1,13 @@
 /**
- * Three looping CC0 tracks (credits in docs/crazygames.md):
- *   menu: "EmptyCity: Background Music" by yd, https://opengameart.org/content/emptycity-background-music
- *   run:  "Bio-Hazard (Menu/Stage)" by Centurion_of_war, https://opengameart.org/content/bio-hazard-menustage
- *   run2: "The Plague" by Indieteur, https://opengameart.org/content/the-plague (Stages 4–5)
+ * Three looping original Afrobeat tracks, synthesised for this game by tools/afrobeat.mjs:
+ *   menu: a sparse, moody groove for the title screen
+ *   run:  the full band (drums, shekere, congas, bass, two guitars, organ, horns) for Stages 1–3
+ *   run2: faster and darker, horns most of the way, for Stages 4–5
  * Crossfades between them, muffles under the pause screen, swells in boss fights, ducks under stingers.
  */
-import menuUrl from '../assets/audio/menu-emptycity.mp3';
-import runUrl from '../assets/audio/run-biohazard.mp3';
-import run2Url from '../assets/audio/run2-plague.mp3';
+import menuUrl from '../assets/audio/menu-afro.mp3';
+import runUrl from '../assets/audio/run-afro.mp3';
+import run2Url from '../assets/audio/run2-afro.mp3';
 import { safely } from '../core/guard';
 import { engine } from './engine';
 

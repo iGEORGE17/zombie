@@ -82,7 +82,7 @@ Covers show only the title ("Antidote Run" with the "Zombie Outbreak" subtitle):
 | No external links, other branding or third-party ads | None |
 | English | Yes |
 | PEGI 12 | Stylised top-down shapes, no realistic gore or language; fits PEGI 12 |
-| Original content | Original game, story, art and sound effects; music is CC0 (see Credits) |
+| Original content | Original game, story, art, sound effects and music (see Credits) |
 
 ## 5. Before you submit
 
@@ -96,10 +96,8 @@ A game that misses most Basic Launch benchmarks goes back in as a **new game** i
 
 ## 6. Credits
 
-Sound effects are synthesised in code (`src/audio/sfx.ts`). Music, both CC0 (public domain), from OpenGameArt:
+Sound effects are synthesised in code (`src/audio/sfx.ts`). The music is original too: three Afrobeat-style loops (drums, shekere, congas, bell, bass, two rhythm guitars, organ and a horn section) synthesised from scratch by `tools/afrobeat.mjs`, with no samples and no borrowed melodies. Re-render them with `node tools/afrobeat.mjs` (needs ffmpeg); each loop is exactly N bars with its tails wrapped round, so it repeats without a seam.
 
-- Menu: "EmptyCity: Background Music" by yd, https://opengameart.org/content/emptycity-background-music
-- Stages 1–3: "Bio-Hazard (Menu/Stage)" by Centurion_of_war, https://opengameart.org/content/bio-hazard-menustage
-- Stages 4–5: "The Plague" by Indieteur, https://opengameart.org/content/the-plague
-
-All three are loudness-normalised MP3 re-encodes in `src/assets/audio/`. The menu track has its trailing silence trimmed, and "The Plague" is cut before its fade-out, so both loop cleanly.
+- Menu: `menu-afro.mp3`, 100 BPM, 38 s
+- Stages 1–3: `run-afro.mp3`, 112 BPM, 69 s
+- Stages 4–5: `run2-afro.mp3`, 124 BPM, 62 s
