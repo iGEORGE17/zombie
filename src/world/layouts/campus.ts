@@ -8,7 +8,7 @@ import { BLOCKS_X, BLOCKS_Y, Builder, type Rect, blockRect, inRect } from './com
 type Side = 0 | 1 | 2 | 3;
 
 /**
- * St. Agnes campus (Quarantine Ward): hospital wings built around courtyards, a chain-link quarantine
+ * Hospital campus (Stage 3, Kano Countryside): hospital wings built around courtyards, a chain-link quarantine
  * zone around the isolation wing with two open checkpoints, and barricades that close off streets.
  */
 export function campus(r: RNG, opts: CityOptions): City {

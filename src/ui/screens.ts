@@ -132,7 +132,7 @@ export function showEnd(g: Game, reason: EndReason, r: RunResult, prev: StageRec
   // Beating the last stage finishes the campaign: banner and confetti
   const finale = reason === 'win' && !next;
   $('finale').hidden = !finale;
-  if (finale) $('finaleP').textContent = `You cleared all ${STAGES.length} stages on ${g.diff.label} and got the cure out. Lazarus City will live.`;
+  if (finale) $('finaleP').textContent = `You cleared all ${STAGES.length} stages on ${g.diff.label} and got the cure out. Nigeria will live.`;
   const nextBtn = $<HTMLButtonElement>('nextBtn');
   nextBtn.hidden = !next;
   if (next) nextBtn.textContent = `Next: ${next.name}`;

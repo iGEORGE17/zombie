@@ -1,13 +1,13 @@
 import type { StageDef } from './types';
 
-/** Stage 5, the finale: Okoro's island lab in thick fog. Mixed horde; boss the Matriarch. */
+/** Stage 5, the finale: Okoro's lab on a creek island in the Niger Delta, in thick mist. Mixed horde; boss the Matriarch. */
 export const OKORO_LAB: StageDef = {
   id: 'okoro-lab',
   number: 5,
-  name: "Okoro's Lab",
+  name: 'Delta Creeks',
   blurb: 'Synthesise the cure. Boss: the Matriarch.',
   brief: [
-    "Blackwater Island. Dr. Okoro's research station has been dark for weeks and the fog never lifts. Her **three data drives** hold the codes for the cure synthesiser in the core. Recover them, bring the strain to the core, and make the cure.",
+    "The Niger Delta. Dr. Okoro's research station on a creek island has been dark for weeks and the mist never lifts. Her **three data drives** hold the codes for the cure synthesiser in the core. Recover them, bring the strain to the core, and make the cure.",
     'The whole horde is here: runners, brutes, spitters and bloaters. And something in the core, the **Matriarch**, is breeding more of them by the hour.',
   ],
   seed: 14142135,
@@ -18,7 +18,7 @@ export const OKORO_LAB: StageDef = {
   start: { x: 64, y: 46 },
   areas: { startWalkers: [56, 40, 70, 54], roamingScavs: [1, 1, 50, 54] },
   theme: {
-    mapName: 'Blackwater Island',
+    mapName: 'Niger Delta Creeks',
     ground: '#1b1c22',
     roadSpeck: 'rgba(230,220,255,.035)',
     lane: '#4b475a',
@@ -27,12 +27,14 @@ export const OKORO_LAB: StageDef = {
     crosswalk: 'rgba(225,215,240,.14)',
     puddle: 'rgba(100,90,130,.22)',
     block: ['#24252c', '#2b2c35'],
-    park: ['#1c2620', '#26332a'],
+    park: ['#1a2a1e', '#223a26'],
     wall: ['#09090c', '#33284a'],
     compoundFloor: ['#262233', '#312b42'],
-    roof: { hue: 255, sat: 8, acSat: 6, base: 17 },
+    roof: { hue: 42, sat: 30, acSat: 10, base: 20 },
     cars: ['#3a3446', '#2e3236', '#4a3a36', '#3b4a3a'],
-    props: 'barrels',
+    props: 'mangrove',
+    build: 'huts',
+    fogRgb: '118,138,128',
     compound: 'bunker',
     goalRgb: '200,140,255',
     fog: 0.55,
@@ -59,7 +61,7 @@ export const OKORO_LAB: StageDef = {
   spawn: { extras: [{ kind: 'spitter', chance: 0.14, after: 20 }, { kind: 'bloater', chance: 0.1, after: 20 }], horde: 1.3 },
   music: 'run2',
   story: {
-    intro: "Blackwater Island. The lab is dark and the fog is thick. Okoro's three data drives hold the synthesiser codes. The first is in the marked zone.",
+    intro: "The Delta creeks. The lab is dark and the mist is thick. Okoro's three data drives hold the synthesiser codes. The first is in the marked zone.",
     pieceLabel: (n, total) => `Data drive ${n}/${total}`,
     pieceGoal: (n) => `Find data drive ${n} in the search zone`,
     allFound: 'All three drives. The synthesiser is in the core, dead centre of the island. Something huge is nesting on it.',
@@ -76,6 +78,6 @@ export const OKORO_LAB: StageDef = {
   win: {
     eye: 'Cure synthesised',
     title: 'Dawn',
-    text: "The synthesiser hums and the first true cure fills the tank, made from the strain, the formula and Dr. Okoro's last notes. By morning the radio carries one more message: it's over. Lazarus City will wake up.",
+    text: "The synthesiser hums and the first true cure fills the tank, made from the strain, the formula and Dr. Okoro's last notes. By morning the radio carries one more message: it's over. Nigeria will wake up.",
   },
 };

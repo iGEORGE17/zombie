@@ -144,12 +144,14 @@ export class Renderer3D {
     // Depth fade: the low camera sees far up the map; past the survivor's distance the city sinks into
     // the night (or the stage's haze), so the far edge and horde spawns 13+ tiles out stay hidden.
     const hazy = fog > 0;
-    const fc = hazy ? new THREE.Color().setRGB(0.27, 0.26, 0.32, THREE.SRGBColorSpace) : new THREE.Color(0x07080b);
+    // The stage's haze colour (harmattan dust, creek mist) at night brightness, or the default violet mist
+    const tint = g.stage.theme.fogRgb, haze = tint ? tint.split(',').map((v) => (Number(v) / 255) * 0.55) : [0.27, 0.26, 0.32];
+    const fc = hazy ? new THREE.Color().setRGB(haze[0], haze[1], haze[2], THREE.SRGBColorSpace) : new THREE.Color(0x07080b);
     if (!(this.scene.fog instanceof THREE.Fog)) this.scene.fog = new THREE.Fog(fc, 1, 2);
     const fade = attract ? 2 : 1; // the menu backdrop shows more of the city
     const near = this.camDist + (hazy ? 3 - fog * 2 : 6) * fade, far = this.camDist + (hazy ? 12 - fog * 3 : 15) * fade;
     this.scene.fog.color.copy(fc); this.scene.fog.near = near; this.scene.fog.far = far;
-    this.renderer.setClearColor(hazy ? 0x15141a : 0x07080b);
+    this.renderer.setClearColor(hazy ? fc : new THREE.Color(0x07080b));
 
 
     // Flashlight from chest height along the aim, and a warm halo round the survivor

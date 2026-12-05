@@ -25,7 +25,7 @@ Covers show only the title ("Antidote Run" with the "Zombie Outbreak" subtitle):
 
 ## 3. Form answers
 
-- **Title:** Antidote Run: Zombie Outbreak (five stages, each unlocked by beating the one before: Dead City, Radio Tower, Quarantine Ward, Harbor Docks, Okoro's Lab)
+- **Title:** Antidote Run: Zombie Outbreak (five stages, each unlocked by beating the one before, across Nigeria: Lagos Mainland, Ibadan, Kano Countryside, Calabar Port, Delta Creeks)
 - **Genre / tags:** Shooting, Zombie, Survival, Top-down, Action
 - **Orientation (mobile):** Landscape
 - **Platforms:** Desktop and mobile (keyboard + mouse, touch)
@@ -37,9 +37,9 @@ Covers show only the title ("Antidote Run" with the "Zombie Outbreak" subtitle):
 
 ### Description
 
-> You've been bitten, and the infection climbs every second. Before she vanished, Dr. Ada Okoro split the antidote formula across three journal pages hidden in Lazarus City. Follow the trail page by page, fight through the undead horde and the Ash Crew's armed scavengers, then storm the lab and take the cure from their leader, Kane. Every two Ash Crew you take down powers up your gun, from hot rounds to a triple shot, and you'll want all of it for Kane. Crack open weapon crates for a shotgun, SMG, flamethrower or grenade launcher, and dash through bites, bullets and fire. Grab suppressant vials to hold off the infection and ammo to keep firing; when you run dry, swing the bat. Auto-aim locks onto the nearest threat and on-screen hints always tell you what to do next. Chain kills for a score multiplier, beat the par time and finish with the infection under control to earn all three stars. Every run earns scrap, win or lose, to spend on permanent upgrades: body armour, faster dashes, stronger vials, spare mags and a lighter pack. Your first run each day pays double. On phones you just steer: your survivor fires at the nearest enemy automatically. New to it? Beginner mode gives you a slower horde, 1000 rounds and 12 minutes before you turn.
+> You've been bitten, and the infection climbs every second. Before she vanished, Dr. Ada Okoro split the antidote formula across three journal pages hidden across Lagos. Follow the trail page by page, fight through the undead horde and the Ash Crew's armed scavengers, then storm the lab and take the cure from their leader, Kane. Every two Ash Crew you take down powers up your gun, from hot rounds to a triple shot, and you'll want all of it for Kane. Crack open weapon crates for a shotgun, SMG, flamethrower or grenade launcher, and dash through bites, bullets and fire. Grab suppressant vials to hold off the infection and ammo to keep firing; when you run dry, swing the bat. Auto-aim locks onto the nearest threat and on-screen hints always tell you what to do next. Chain kills for a score multiplier, beat the par time and finish with the infection under control to earn all three stars. Every run earns scrap, win or lose, to spend on permanent upgrades: body armour, faster dashes, stronger vials, spare mags and a lighter pack. Your first run each day pays double. On phones you just steer: your survivor fires at the nearest enemy automatically. New to it? Beginner mode gives you a slower horde, 1000 rounds and 12 minutes before you turn.
 
-> Five stages, each with a new threat and its own boss: broadcast the cure from the Radio Tower past the Abomination, recover the original strain from Patient Zero in the Quarantine Ward, fight Vex and his molotov-throwing Torches for the last boat at the rain-soaked Harbor Docks, and face the Matriarch in the fog of Okoro's Lab.
+> Five stages across Nigeria, city and countryside, each with a new threat and its own boss: broadcast the cure from the mast above Ibadan past the Abomination, recover the original strain from Patient Zero at a rural hospital outside Kano, fight Vex and his molotov-throwing Torches for the last boat at rain-soaked Calabar Port, and face the Matriarch in the misty Niger Delta creeks. All to an original Afrobeat score.
 
 ### Controls
 

@@ -7,7 +7,7 @@ import { BLOCKS_X, BLOCKS_Y, Builder, type Rect, blockRect } from './common';
 const CONTAINER_HUES = [8, 214, 26, 140, 44, 186];
 
 /**
- * Harbor Docks: open sea along the east and south edges, timber piers out to the goal pier,
+ * Calabar Port (Stage 4): open sea along the east and south edges, timber piers out to the goal pier,
  * dock basins cut into the quay, and container yards with one-tile aisles.
  */
 export function harbor(r: RNG, opts: CityOptions): City {

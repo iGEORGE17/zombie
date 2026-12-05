@@ -1,15 +1,15 @@
 import type { StageDef } from './types';
 
-/** Stage 3: St. Agnes Hospital, where the outbreak began. Introduces bloaters; boss Patient Zero. */
+/** Stage 3: the General Hospital in the farmlands outside Kano, where the outbreak began. Introduces bloaters; boss Patient Zero. */
 export const QUARANTINE_WARD: StageDef = {
   id: 'quarantine-ward',
   number: 3,
-  name: 'Quarantine Ward',
+  name: 'Kano Countryside',
   blurb: 'Recover the original strain. Boss: Patient Zero.',
   brief: [
-    "The broadcast worked, but the cure won't hold: the strain keeps mutating. Dr. Okoro's last transmission points to **St. Agnes Hospital**, where the outbreak began. The original strain is sealed in the isolation wing, behind three security keycards the staff carried out with them.",
+    "The broadcast worked, but the cure won't hold: the strain keeps mutating. Dr. Okoro's last transmission points to the **General Hospital** out in the farmlands beyond Kano, where the outbreak began. The original strain is sealed in the isolation wing, behind three security keycards the staff carried out with them.",
     'Something the doctors called **Patient Zero** still walks the wards. The swollen ones, the **bloaters**, burst into acid when they die. Shoot them from a distance.',
-    'The army fenced off the isolation wing and barricaded the streets. Only two **checkpoints** are still open, and you can shoot through the wire but not climb it.',
+    'The army fenced off the isolation wing and barricaded the village tracks. Only two **checkpoints** are still open, and you can shoot through the wire but not climb it.',
   ],
   seed: 27182818,
   par: 190,
@@ -20,21 +20,25 @@ export const QUARANTINE_WARD: StageDef = {
   start: { x: 37, y: 10 },
   areas: { startWalkers: [30, 4, 46, 18], roamingScavs: [1, 22, 70, 54] },
   theme: {
-    mapName: 'St. Agnes Hospital',
-    ground: '#1c2027',
+    mapName: 'Kano Countryside',
+    ground: '#2e2419',
     roadSpeck: 'rgba(230,240,255,.035)',
-    lane: '#4f5a5c',
-    sidewalk: '#2b3037',
-    curb: '#3d444e',
+    lane: '#5a4630',
+    sidewalk: '#372b1e',
+    curb: '#46382a',
     crosswalk: 'rgba(220,235,240,.16)',
     puddle: 'rgba(80,110,130,.22)',
-    block: ['#262c33', '#2e353d'],
-    park: ['#1a2a24', '#243a30'],
+    block: ['#33291d', '#3b3022'],
+    park: ['#34301c', '#433d24'],
     wall: ['#0a0c0f', '#2d3a3a'],
     compoundFloor: ['#243039', '#2e3d48'],
-    roof: { hue: 195, sat: 9, acSat: 6, base: 19 },
-    cars: ['#9a9ea3', '#2f4258', '#5a2f2c', '#3b4a3a', '#c9c3b5'],
-    props: 'trees',
+    roof: { hue: 26, sat: 38, acSat: 14, base: 24 },
+    cars: ['#3f7a3a', '#d9a521', '#9a9ea3', '#5a2f2c'],
+    props: 'baobab',
+    build: 'mud',
+    roads: 'dirt',
+    fog: 0.18,
+    fogRgb: '150,118,82',
     compound: 'hospital',
     fence: '#9aa3ab',
     goalRgb: '170,235,110',
@@ -46,8 +50,8 @@ export const QUARANTINE_WARD: StageDef = {
   },
   piece: { noun: 'keycard', hud: 'Keycards', look: 'glowing keycard', style: 'keycard' },
   pieces: [
-    { cell: [0, 1], text: "Nurse Adeyemi's badge, left on the ER desk with a note: 'Isolation needs all three. Dr. Hale took his to the east wing.'" },
-    { cell: [6, 0], text: "Dr. Hale's keycard. His log: Patient Zero came in on day one with a fever nobody could name. By night he was something else." },
+    { cell: [0, 1], text: "Nurse Adeyemi's badge, left on the ER desk with a note: 'Isolation needs all three. Dr. Bello took his to the east wing.'" },
+    { cell: [6, 0], text: "Dr. Bello's keycard. His log: Patient Zero came in on day one with a fever nobody could name. By night he was something else." },
     { cell: [7, 4], text: "The security chief's keycard. Her last radio call: 'Isolation wing sealed. Whatever's in there is still growing.'" },
   ],
   weapons: ['shotgun', 'smg', 'launcher', 'flamer'],
@@ -57,7 +61,7 @@ export const QUARANTINE_WARD: StageDef = {
   spawn: { extras: [{ kind: 'bloater', chance: 0.12, after: 20 }, { kind: 'spitter', chance: 0.1, after: 60 }], horde: 1.1 },
   music: 'run',
   story: {
-    intro: 'St. Agnes Hospital. The isolation wing takes three keycards. The first one is in the marked zone. Watch the swollen ones: they burst.',
+    intro: 'The General Hospital, out past the millet farms. The isolation wing takes three keycards. The first one is in the marked zone. Watch the swollen ones: they burst.',
     pieceLabel: (n, total) => `Keycard ${n}/${total}`,
     pieceGoal: (n) => `Find keycard ${n} in the search zone`,
     allFound: 'All three keycards. The isolation wing is the south block. Patient Zero is in there.',
@@ -74,6 +78,6 @@ export const QUARANTINE_WARD: StageDef = {
   win: {
     eye: 'Sample secured',
     title: 'Strain recovered',
-    text: "With the original strain, the cure can finally keep up with the mutation. Only Dr. Okoro's own lab on Blackwater Island can make it at scale, and the last boat leaves from the harbor.",
+    text: "With the original strain, the cure can finally keep up with the mutation. Only Dr. Okoro's own lab, out in the Delta creeks, can make it at scale, and the last boat leaves from Calabar.",
   },
 };

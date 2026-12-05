@@ -4,7 +4,7 @@ import type { City, CityOptions } from '../city';
 import { BLOCKS_X, BLOCKS_Y, Builder, type Rect, blockRect, inRect } from './common';
 
 /**
- * Blackwater Island (Okoro's Lab): a ragged coastline 2–6 tiles deep on every side, a lagoon or two
+ * Delta creek island (Stage 5, Okoro's lab): a ragged coastline 2–6 tiles deep on every side, a lagoon or two
  * flooding inland lots, dense jungle in the open lots, and a timber jetty where the player lands.
  */
 export function island(r: RNG, opts: CityOptions): City {

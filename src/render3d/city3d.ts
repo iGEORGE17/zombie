@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RepeatWrapping } from 'three';
 import { MH, MW, T, Tile } from '../config';
 import type { Level } from '../world/level';
 import { isSolid } from '../world/world';
@@ -40,6 +41,39 @@ function facadeTextures() {
   return { map, emissive };
 }
 
+/** Rusted corrugated zinc: ridges with streaks of rust, tinted per building. */
+function zincTexture() {
+  const t = canvasTexture(64, 64, (c) => {
+    c.fillStyle = '#d8cfc4'; c.fillRect(0, 0, 64, 64);
+    for (let x = 0; x < 64; x += 6) { c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(x, 0, 2, 64); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(x + 3, 0, 1, 64); }
+    for (let k = 0; k < 14; k++) { c.fillStyle = `rgba(90,40,15,${0.18 + (k % 3) * 0.08})`; c.fillRect((k * 23) % 64, (k * 37) % 64, 3 + (k % 4), 10 + (k % 5) * 6); }
+  });
+  t.wrapS = t.wrapT = RepeatWrapping;
+  return t;
+}
+
+/** Mud-brick wall: rough earth with a few small dark openings (no glass); 4×4 tiles per repeat. */
+function mudTextures() {
+  const S = 256, TILE = 64, lit: [number, number][] = [];
+  const map = canvasTexture(S, S, (c) => {
+    c.fillStyle = '#d9c2a0'; c.fillRect(0, 0, S, S);
+    for (let k = 0; k < 900; k++) { c.fillStyle = `rgba(${k % 2 ? '120,80,45' : '255,240,210'},${0.05 + (k % 5) * 0.015})`; c.fillRect((k * 53) % S, (k * 97) % S, 2 + (k % 7), 1 + (k % 3)); }
+    for (let ty = 0; ty < 4; ty++) for (let tx = 0; tx < 4; tx++) {
+      if ((tx * 5 + ty * 3) % 3 === 0) continue;
+      const x = tx * TILE + 24, y = ty * TILE + 22;
+      c.fillStyle = '#2a1c12'; c.fillRect(x, y, 14, 18);
+      c.fillStyle = 'rgba(120,80,45,.5)'; c.fillRect(x - 2, y - 3, 18, 3);
+      if ((tx * 7 + ty * 11) % 9 === 0) lit.push([x, y]);
+    }
+  });
+  const emissive = canvasTexture(S, S, (c) => {
+    c.fillStyle = '#000'; c.fillRect(0, 0, S, S);
+    for (const [x, y] of lit) { c.fillStyle = '#c8782c'; c.fillRect(x + 2, y + 4, 10, 12); } // a lantern inside
+  });
+  for (const t of [map, emissive]) { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 4; }
+  return { map, emissive };
+}
+
 /** Corrugated steel for containers, walls and fences: tinted per vertex. */
 function plainTexture() {
   const t = canvasTexture(64, 64, (c) => {
@@ -51,10 +85,38 @@ function plainTexture() {
   return t;
 }
 
-/** Accumulates quads into three groups: 0 roofs (ground texture), 1 facades, 2 plain sides. */
+/** Accumulates faces into groups: 0 roofs (ground texture), 1 facades, 2 plain, 3 corrugated zinc, 4 mud walls. */
 class BoxBuilder {
   pos: number[] = []; nrm: number[] = []; uv: number[] = []; col: number[] = [];
-  groups: number[][] = [[], [], []];
+  groups: number[][] = [[], [], [], [], []];
+  private tri(g: number, c: number[][], uvs: number[][], rgb: number[]) {
+    const base = this.pos.length / 3;
+    const e1 = c[1].map((v, i) => v - c[0][i]), e2 = c[2].map((v, i) => v - c[0][i]);
+    const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], l = Math.hypot(...n) || 1;
+    for (let i = 0; i < 3; i++) { this.pos.push(...c[i]); this.nrm.push(n[0] / l, n[1] / l, n[2] / l); this.uv.push(...uvs[i]); this.col.push(...rgb); }
+    this.groups[g].push(base, base + 1, base + 2);
+  }
+  /**
+   * Corrugated gable roof on top of a box at height h, ridge along the longer side, `rise` tiles high,
+   * with a little overhang. Both slopes and both gable ends face outward.
+   */
+  gable(x0: number, z0: number, x1: number, z1: number, h: number, rise: number, rgb: number[], wallRgb: number[]) {
+    const o = 0.12, alongX = x1 - x0 >= z1 - z0;
+    const X0 = x0 - o, X1 = x1 + o, Z0 = z0 - o, Z1 = z1 + o, H = h + rise;
+    if (alongX) {
+      const zm = (z0 + z1) / 2, run = Math.hypot(zm - Z0, rise);
+      this.quad(3, [[X0, h, Z0], [X1, h, Z0], [X1, H, zm], [X0, H, zm]], [0, (zm - Z0) / run, -rise / run], [[X0 * 3, 0], [X1 * 3, 0], [X1 * 3, 1], [X0 * 3, 1]], rgb);
+      this.quad(3, [[X1, h, Z1], [X0, h, Z1], [X0, H, zm], [X1, H, zm]], [0, (Z1 - zm) / run, rise / run], [[X1 * 3, 0], [X0 * 3, 0], [X0 * 3, 1], [X1 * 3, 1]], rgb);
+      this.tri(2, [[x0, h, z1], [x0, h, z0], [x0, H - 0.02, zm]], [[0, 0], [1, 0], [0.5, 1]], wallRgb);
+      this.tri(2, [[x1, h, z0], [x1, h, z1], [x1, H - 0.02, zm]], [[0, 0], [1, 0], [0.5, 1]], wallRgb);
+    } else {
+      const xm = (x0 + x1) / 2, run = Math.hypot(xm - X0, rise);
+      this.quad(3, [[X0, h, Z1], [X0, h, Z0], [xm, H, Z0], [xm, H, Z1]], [-rise / run, (xm - X0) / run, 0], [[Z1 * 3, 0], [Z0 * 3, 0], [Z0 * 3, 1], [Z1 * 3, 1]], rgb);
+      this.quad(3, [[X1, h, Z0], [X1, h, Z1], [xm, H, Z1], [xm, H, Z0]], [rise / run, (X1 - xm) / run, 0], [[Z0 * 3, 0], [Z1 * 3, 0], [Z1 * 3, 1], [Z0 * 3, 1]], rgb);
+      this.tri(2, [[x0, h, z0], [x1, h, z0], [xm, H - 0.02, z0]], [[0, 0], [1, 0], [0.5, 1]], wallRgb);
+      this.tri(2, [[x1, h, z1], [x0, h, z1], [xm, H - 0.02, z1]], [[0, 0], [1, 0], [0.5, 1]], wallRgb);
+    }
+  }
   private quad(g: number, c: number[][], n: number[], uvs: number[][], rgb: number[]) {
     const base = this.pos.length / 3;
     const e1 = c[1].map((v, i) => v - c[0][i]), e2 = c[2].map((v, i) => v - c[0][i]);
@@ -67,9 +129,10 @@ class BoxBuilder {
   /** Box over tiles [x0, x1] × [z0, z1] (tile units), height h. */
   add(x0: number, z0: number, x1: number, z1: number, h: number, side: number, rgb: number[], topGroup = 0, topRgb = [1, 1, 1]) {
     const gu = (x: number) => x / MW, gv = (z: number) => 1 - z / MH;
-    this.quad(topGroup, [[x0, h, z0], [x1, h, z0], [x1, h, z1], [x0, h, z1]], [0, 1, 0],
+    // topGroup -1: no top (a gable roof goes on instead)
+    if (topGroup >= 0) this.quad(topGroup, [[x0, h, z0], [x1, h, z0], [x1, h, z1], [x0, h, z1]], [0, 1, 0],
       topGroup === 0 ? [[gu(x0), gv(z0)], [gu(x1), gv(z0)], [gu(x1), gv(z1)], [gu(x0), gv(z1)]] : [[0, 0], [1, 0], [1, 1], [0, 1]], topRgb);
-    const r = side === 1 ? 4 : 1;
+    const r = side === 1 || side === 4 ? 4 : 1;
     const wall = (a: number[], b: number[], n: number[]) => {
       const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
       this.quad(side, [[a[0], 0, a[2]], [b[0], 0, b[2]], [b[0], h, b[2]], [a[0], h, a[2]]], n, [[0, 0], [len / r, 0], [len / r, h / r], [0, h / r]], rgb);
@@ -98,6 +161,9 @@ class BoxBuilder {
  * so they can stand nearly full height; silhouettes show whoever is in that strip.
  */
 const HEIGHT = { base: 1.55, perShade: 1.2, perSize: 0.07 };
+
+/** Mud colour as CSS for the pinnacles (they're built by the prop helpers, which take CSS colours). */
+const PAINT_MUD = (rgb: number[]) => `#${rgb.map((v) => Math.round(Math.min(1, Math.max(0, v)) ** (1 / 2.2) * 255).toString(16).padStart(2, '0')).join('')}`;
 
 const hsl = (h: number, s: number, l: number) => {
   const c = new THREE.Color().setHSL(h / 360, s / 100, Math.max(0, Math.min(1, l / 100)), THREE.SRGBColorSpace);
@@ -143,23 +209,60 @@ export function buildCity(level: Level, shadows: boolean): City3D {
   out.rotation.x = -Math.PI / 2; out.position.set(MW / 2, -0.02, MH / 2);
   group.add(out);
 
-  // Buildings: one box per roof, extra tiles as single-tile blocks
+  // Buildings: one per roof rect, extra tiles as single-tile blocks, in the stage's style
   const bb = new BoxBuilder();
+  const extras: THREE.BufferGeometry[] = []; // crenellations, huts: merged in with the props below
   const covered = new Uint8Array(MW * MH);
   const { hue, sat, base } = theme.roof;
+  const style = theme.build ?? 'concrete';
+  /** Painted walls in a Nigerian street: cream, ochre, faded green, sky blue, pink, at night brightness. */
+  const PAINT = ['#b9a47e', '#b08458', '#7f9585', '#7d93a6', '#a98a8a', '#a59b86'];
+  const building = (x0: number, z0: number, x1: number, z1: number, s: number) => {
+    const short = Math.min(x1 - x0, z1 - z0);
+    if (style === 'zinc') {
+      // One- and two-storey compounds under rusted zinc gables
+      const h = 1.15 + s * 0.8 + short * 0.03, paint = rgba(PAINT[Math.floor(s * 97) % PAINT.length]).slice(0, 3);
+      bb.add(x0, z0, x1, z1, h, 1, paint, -1);
+      bb.gable(x0, z0, x1, z1, h, Math.min(0.9, short * 0.22 + 0.25), hsl(hue, sat, base + 16 + s * 10), paint);
+    } else if (style === 'mud') {
+      // Flat-roofed adobe with pointed pinnacles on the corners and along the parapet
+      const h = 1.05 + s * 0.55, mud = hsl(hue, sat * 0.8, base + 16 + s * 8);
+      bb.add(x0, z0, x1, z1, h, 4, mud, 2, hsl(hue, sat * 0.7, base + 20 + s * 6));
+      const px = (x: number, z: number) => extras.push(tube(0.1 * T, 3.2, 0.42 * T, PAINT_MUD(mud), { at: [x * T, (h + 0.18) * T, z * T], seg: 4 }));
+      for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) px(x + (x === x0 ? 0.12 : -0.12), z + (z === z0 ? 0.12 : -0.12));
+      for (let x = x0 + 1.5; x < x1 - 1; x += 1.5) { px(x, z0 + 0.1); px(x, z1 - 0.1); }
+    } else if (style === 'huts') {
+      // A walled yard of packed earth with round mud huts under conical thatch
+      bb.add(x0, z0, x1, z1, 0.02, 2, hsl(30, 25, 22), 2, hsl(30, 25, 24));
+      const wall = hsl(28, 30, 30);
+      bb.add(x0, z0, x1, z0 + 0.14, 0.5, 2, wall, 2, wall); bb.add(x0, z1 - 0.14, x1, z1, 0.5, 2, wall, 2, wall);
+      bb.add(x0, z0, x0 + 0.14, z1, 0.5, 2, wall, 2, wall); bb.add(x1 - 0.14, z0, x1, z1, 0.5, 2, wall, 2, wall);
+      const nx = Math.max(1, Math.round((x1 - x0) / 1.7)), nz = Math.max(1, Math.round((z1 - z0) / 1.7));
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+        const k = (i * 7 + j * 13 + Math.floor(s * 50)) % 5;
+        if (nx * nz > 2 && k === 0) continue; // an open patch of yard
+        const cx = (x0 + ((i + 0.5) * (x1 - x0)) / nx) * T, cz = (z0 + ((j + 0.5) * (z1 - z0)) / nz) * T, r = (0.5 + (k % 3) * 0.06) * T;
+        extras.push(tube(r, r * 1.04, 0.85 * T, '#8a6a48', { at: [cx, 0.42 * T, cz], seg: 10 }));
+        extras.push(tube(1.5, r * 1.45, 0.95 * T, k % 2 ? '#9a8450' : '#8a7444', { at: [cx, (0.85 + 0.47) * T, cz], seg: 10 }));
+        extras.push(box(3, 0.5 * T, r * 0.7, '#1e140c', { at: [cx + r * 1.01, 0.3 * T, cz] })); // doorway
+      }
+    } else {
+      const h = HEIGHT.base + s * HEIGHT.perShade + short * HEIGHT.perSize;
+      bb.add(x0, z0, x1, z1, h, 1, hsl(hue, sat * 0.7, (base + s * 7) * 1.6 + 8));
+    }
+  };
   for (const o of city.roofs) {
     for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) covered[y * MW + x] = 1;
     if (o.tint !== undefined) {
       bb.add(o.x + 0.05, o.y + 0.05, o.x + o.w - 0.05, o.y + o.h - 0.05, 1.1, 2, hsl(o.tint, 38, 22 + o.s * 8));
       continue;
     }
-    const h = HEIGHT.base + o.s * HEIGHT.perShade + Math.min(o.w, o.h) * HEIGHT.perSize;
-    bb.add(o.x, o.y, o.x + o.w, o.y + o.h, h, 1, hsl(hue, sat * 0.7, (base + o.s * 7) * 1.6 + 8));
+    building(o.x, o.y, o.x + o.w, o.y + o.h, o.s);
   }
   const wallRgb = rgba(theme.wall[0]).slice(0, 3), fenceRgb = rgba(theme.fence ?? '#8a9198').slice(0, 3);
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const t = tile(x, y);
-    if (t === Tile.Building && !covered[y * MW + x]) bb.add(x, y, x + 1, y + 1, 1.8, 1, hsl(hue, sat * 0.7, base * 1.6 + 8));
+    if (t === Tile.Building && !covered[y * MW + x]) building(x, y, x + 1, y + 1, ((x * 7 + y * 13) % 10) / 10);
     else if (t === Tile.Wall && !seaWall(x, y)) bb.add(x, y, x + 1, y + 1, 1.15, 2, wallRgb, 0);
     else if (t === Tile.Fence) {
       const solid = (tx: number, ty: number) => tile(tx, ty) === Tile.Fence || isSolid(tile(tx, ty));
@@ -173,26 +276,69 @@ export function buildCity(level: Level, shadows: boolean): City3D {
   const roofMat = keep(occluder(seeThrough(new THREE.MeshLambertMaterial({ map: groundTex, lightMap: lm, lightMapIntensity: 1.2 }))));
   const facadeMat = keep(occluder(seeThrough(new THREE.MeshLambertMaterial({ map: fac.map, vertexColors: true, emissiveMap: fac.emissive, emissive: 0xffffff, emissiveIntensity: 0.9 }))));
   const plainMat = keep(occluder(seeThrough(new THREE.MeshLambertMaterial({ map: plain, vertexColors: true }))));
-  const blocks = new THREE.Mesh(keep(bb.build()), [roofMat, facadeMat, plainMat]);
+  const zincMat = keep(occluder(seeThrough(new THREE.MeshLambertMaterial({ map: keep(zincTexture()), vertexColors: true, side: THREE.DoubleSide }))));
+  const mud = mudTextures(); keep(mud.map); keep(mud.emissive);
+  const mudMat = keep(occluder(seeThrough(new THREE.MeshLambertMaterial({ map: mud.map, vertexColors: true, emissiveMap: mud.emissive, emissive: 0xffffff, emissiveIntensity: 0.8 }))));
+  const blocks = new THREE.Mesh(keep(bb.build()), [roofMat, facadeMat, plainMat, zincMat, mudMat]);
   blocks.castShadow = shadows; blocks.receiveShadow = shadows;
   group.add(blocks);
 
   // Props: trees, crates or barrels on park tiles; palms; lamp posts
-  const props: THREE.BufferGeometry[] = [];
+  const props: THREE.BufferGeometry[] = [...extras];
+  /** Mango/neem: a short trunk under a dense, rounded crown. */
   const tree = (x: number, y: number, k: number) => {
     const cx = (x + 0.5) * T, cz = (y + 0.5) * T, s = 0.85 + ((k * 0.618) % 1) * 0.35;
     props.push(tube(2.5, 3.5, 22, '#3a2c20', { at: [cx, 11, cz], seg: 6 }));
     props.push(ball(15 * s, '#2f4a2a', { at: [cx, 30 * s, cz], seg: 7, sy: 0.85 }));
     props.push(ball(10 * s, '#3c5c33', { at: [cx - 4, 38 * s, cz - 3], seg: 6 }));
   };
+  /** Coconut palm: a tall, slightly leaning trunk and a crown of drooping fronds. */
+  const palm = (x: number, y: number, k: number) => {
+    const cx = (x + 0.5) * T, cz = (y + 0.5) * T, h = 58 + ((k * 0.618) % 1) * 18, lean = (((k * 0.37) % 1) - 0.5) * 0.5;
+    const top: [number, number, number] = [cx + Math.sin(lean) * 8, h, cz + Math.cos(lean * 3) * 3];
+    for (let i = 0; i < 4; i++) {
+      const f = (i + 0.5) / 4;
+      props.push(tube(2.3 - i * 0.2, 2.7 - i * 0.2, h / 4 + 1, i % 2 ? '#6b5a44' : '#5e4f3c', { at: [cx + (top[0] - cx) * f, (h / 4) * (i + 0.5), cz + (top[2] - cz) * f], seg: 6 }));
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + k, droop = 0.35 + (i % 3) * 0.12, len = 26;
+      props.push(box(len, 1.4, 6, i % 2 ? '#3f6a2e' : '#4d7a34', {
+        at: [top[0] + Math.cos(a) * Math.cos(droop) * len * 0.5, top[1] - Math.sin(droop) * len * 0.5, top[2] + Math.sin(a) * Math.cos(droop) * len * 0.5],
+        rot: [0, -a, -droop],
+      }));
+    }
+    for (let i = 0; i < 3; i++) props.push(ball(2.6, '#5a4024', { at: [top[0] + Math.cos(i * 2.1) * 3, top[1] - 3, top[2] + Math.sin(i * 2.1) * 3], seg: 5 }));
+  };
+  /** Baobab: a fat bottle trunk with stubby bare branches and a thin crown (dry-season north). */
+  const baobab = (x: number, y: number, k: number) => {
+    const cx = (x + 0.5) * T, cz = (y + 0.5) * T, s = 0.9 + ((k * 0.618) % 1) * 0.3;
+    props.push(tube(8 * s, 12 * s, 34 * s, '#7a6650', { at: [cx, 17 * s, cz], seg: 9 }));
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + k * 0.7, out = 12 * s;
+      props.push(tube(1.6, 3, 16 * s, '#6e5a46', { at: [cx + Math.cos(a) * 5, 38 * s, cz + Math.sin(a) * 5], rot: [Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9], seg: 5 }));
+      props.push(ball(6 * s, i % 2 ? '#5d6a32' : '#6c7838', { at: [cx + Math.cos(a) * out, 44 * s, cz + Math.sin(a) * out], seg: 6, sy: 0.7 }));
+    }
+  };
+  /** Mangrove: a dark crown held up on arching stilt roots, as along the creeks. */
+  const mangrove = (x: number, y: number, k: number) => {
+    const cx = (x + 0.5) * T, cz = (y + 0.5) * T, s = 0.85 + ((k * 0.618) % 1) * 0.3;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + k;
+      props.push(tube(1, 1.4, 16, '#4a3a2a', { at: [cx + Math.cos(a) * 6, 7, cz + Math.sin(a) * 6], rot: [Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6], seg: 4 }));
+    }
+    props.push(tube(2.6, 3.2, 14, '#4a3a2a', { at: [cx, 18, cz], seg: 6 }));
+    props.push(ball(15 * s, '#1f3a22', { at: [cx, 29 * s, cz], seg: 7, sy: 0.7 }));
+    props.push(ball(10 * s, '#2a4a2c', { at: [cx + 5, 33 * s, cz - 4], seg: 6, sy: 0.75 }));
+  };
+  const leafy = { trees: tree, palms: palm, baobab, mangrove } as const;
   city.trees.forEach(([x, y], k) => {
     const cx = (x + 0.5) * T, cz = (y + 0.5) * T;
-    if (theme.props === 'trees') tree(x, y, k);
+    if (theme.props in leafy) leafy[theme.props as keyof typeof leafy](x, y, k);
     else if (theme.props === 'barrels') {
       for (const [ox, oz] of [[-7, -6], [6, -4], [-1, 7]]) props.push(tube(7, 7, 18, k % 2 ? '#5a3a2a' : '#3a4a5a', { at: [cx + ox, 9, cz + oz], seg: 8 }));
     } else props.push(box(26, 22, 26, '#6b5236', { at: [cx, 11, cz] }), box(27, 3, 27, '#4f3c28', { at: [cx, 16, cz] }));
   });
-  city.decor.palms.forEach(([x, y], k) => tree(x, y, k + 7));
+  city.decor.palms.forEach(([x, y], k) => palm(x, y, k + 7));
   // Lamp posts are thin: they never need cutting away round the survivor, so they get their own mesh.
   const lamps: THREE.BufferGeometry[] = [];
   for (const L of layers.lights) {

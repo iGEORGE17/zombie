@@ -1,13 +1,13 @@
 import type { StageDef } from './types';
 
-/** Stage 1. All values match the original single-stage game exactly. */
+/** Stage 1: Lagos Mainland, bus parks and market lanes. Map and balance match the original single-stage game. */
 export const DEAD_CITY: StageDef = {
   id: 'dead-city',
   number: 1,
-  name: 'Dead City',
+  name: 'Lagos Mainland',
   blurb: "Recover Dr. Okoro's journal. Boss: Kane.",
   brief: [
-    'The city has turned. Before she vanished, **Dr. Ada Okoro** split the antidote formula into three journal pages and hid them across the city. The Ash Crew, a gang of armed scavengers led by **Kane, the Warden**, want it to sell. Follow the trail page by page. Each one marks the search zone for the next. The last leads to the lab, where Kane is waiting with the cure.',
+    'Lagos has turned. Before she vanished, **Dr. Ada Okoro** split the antidote formula into three journal pages and hid them across the mainland, from the bus parks to the market lanes. The Ash Crew, a gang of armed scavengers led by **Kane, the Warden**, want it to sell. Follow the trail page by page. Each one marks the search zone for the next. The last leads to her lab, where Kane is waiting with the cure.',
     'You are bitten. Your infection climbs every second. Suppressant vials buy you time.',
   ],
   seed: 20261028,
@@ -18,7 +18,7 @@ export const DEAD_CITY: StageDef = {
   start: { x: 10, y: 10 },
   areas: { startWalkers: [4, 4, 20, 20], roamingScavs: [14, 1, 70, 54] },
   theme: {
-    mapName: 'Lazarus City',
+    mapName: 'Lagos Mainland',
     ground: '#1d2028',
     roadSpeck: 'rgba(255,255,255,.035)',
     lane: '#5a5332',
@@ -27,12 +27,14 @@ export const DEAD_CITY: StageDef = {
     crosswalk: 'rgba(225,220,200,.16)',
     puddle: 'rgba(70,95,130,.22)',
     block: ['#272a33', '#2d313b'],
-    park: ['#1b2c1f', '#26402c'],
+    park: ['#1d3020', '#2a4a2e'],
     wall: ['#0b0c10', '#3a321c'],
     compoundFloor: ['#22302f', '#2c3b3c'],
-    roof: { hue: 222, sat: 10, acSat: 8, base: 17 },
-    cars: ['#5a2f2c', '#2f4258', '#57553f', '#3b4a3a', '#6b5a3a'],
-    props: 'trees',
+    roof: { hue: 38, sat: 12, acSat: 8, base: 19 },
+    // Yellow danfo buses with black stripes, plus the odd car
+    cars: ['#d9a521', '#2f4258', '#e0b02a', '#5a2f2c', '#cf9c1c'],
+    props: 'palms',
+    build: 'concrete',
     compound: 'lab',
     goalRgb: '95,227,208',
     mini: {
@@ -52,7 +54,7 @@ export const DEAD_CITY: StageDef = {
   boss: { kind: 'kane', name: 'Kane', guards: [{ kind: 'scav', n: 3 }] },
   spawn: { extras: [] },
   story: {
-    intro: "Lazarus City is lost. Dr. Okoro's journal is the only route to the antidote. Page one is somewhere in the marked zone. Move.",
+    intro: "Lagos is lost. Dr. Okoro's journal is the only route to the antidote. Page one is somewhere in the marked zone, past the abandoned danfos. Move.",
     pieceLabel: (n, total) => `Journal page ${n}/${total}`,
     pieceGoal: (n) => `Find page ${n} of Dr. Okoro's journal in the search zone`,
     allFound: 'Formula complete. The lab is in the south-east compound. Kane is dug in there.',
@@ -69,6 +71,6 @@ export const DEAD_CITY: StageDef = {
   win: {
     eye: 'Signal restored',
     title: 'Cure secured',
-    text: "You carried Dr. Okoro's antidote out of the lab. The radio tower can start mass production by dawn. Lazarus City has a chance.",
+    text: "You carried Dr. Okoro's antidote out of the lab. The broadcast mast in Ibadan can send the formula across the country by dawn. Lagos has a chance.",
   },
 };

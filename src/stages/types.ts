@@ -29,8 +29,15 @@ export interface Theme {
   /** Roof colour: lightness = base + shade × 7. */
   roof: { hue: number; sat: number; acSat: number; base: number };
   cars: string[];
-  /** What the solid props on park tiles look like. */
-  props: 'trees' | 'crates' | 'barrels';
+  /** What the solid props on park tiles look like: broadleaf (mango/neem), palms, baobabs, mangroves, or yard clutter. */
+  props: 'trees' | 'palms' | 'baobab' | 'mangrove' | 'crates' | 'barrels';
+  /**
+   * 3D building style: 'concrete' blocks with lit windows (default), 'zinc' compounds with rusted
+   * corrugated gable roofs, 'mud' adobe houses with crenellated parapets, 'huts' round thatched huts.
+   */
+  build?: 'concrete' | 'zinc' | 'mud' | 'huts';
+  /** Fog/haze colour "r,g,b" in 3D (default a pale violet night mist): harmattan dust, creek mist. */
+  fogRgb?: string;
   /** How the goal block is drawn. */
   compound: 'lab' | 'tower' | 'hospital' | 'dock' | 'bunker';
   /** Weather: rain streaks and ambience; fog (0..1) thickens the dark and shortens your light. */

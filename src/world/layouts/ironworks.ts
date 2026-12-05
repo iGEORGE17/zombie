@@ -4,7 +4,7 @@ import type { City, CityOptions } from '../city';
 import { BLOCKS_X, BLOCKS_Y, Builder, type Rect, blockRect } from './common';
 
 /**
- * Ironworks District (Radio Tower): pairs of blocks fuse into long factory halls across the road
+ * Ibadan (Stage 2; the layout is still called ironworks): pairs of blocks fuse into long factory halls across the road
  * between them, so streets dead-end into T-junctions. Two roads carry rail lines; open lots are crate yards.
  */
 export function ironworks(r: RNG, opts: CityOptions): City {

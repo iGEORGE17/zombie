@@ -1,13 +1,13 @@
 import type { StageDef } from './types';
 
-/** Stage 4: the rain-soaked harbor, held by the Ash Crew. Introduces Torches; boss Vex. */
+/** Stage 4: Calabar's rain-soaked port, held by the Ash Crew. Introduces Torches; boss Vex. */
 export const HARBOR_DOCKS: StageDef = {
   id: 'harbor-docks',
   number: 4,
-  name: 'Harbor Docks',
+  name: 'Calabar Port',
   blurb: 'Fuel the last boat out. Boss: Vex, the Torch.',
   brief: [
-    "The last boat to Blackwater Island is moored on the east pier, but the **Ash Crew** got there first. They drained its tanks and stashed three fuel canisters around the container yards. Find them, take the pier and get the strain sample across the water.",
+    "The last boat to the Delta creeks is moored on the east pier, but the **Ash Crew** got there first. They drained its tanks and stashed three fuel canisters around the container yards. Find them, take the pier and get the strain sample across the water.",
     "Kane's lieutenant **Vex** runs the docks now, and his crew are **Torches**: they lob molotovs. Step out of the marked circle before the bottle lands. Fire burns zombies too.",
   ],
   seed: 16180339,
@@ -19,7 +19,7 @@ export const HARBOR_DOCKS: StageDef = {
   start: { x: 10, y: 46 },
   areas: { startWalkers: [4, 40, 20, 54], roamingScavs: [24, 1, 70, 54] },
   theme: {
-    mapName: 'Harbor Docks',
+    mapName: 'Calabar Port',
     ground: '#1a1f26',
     roadSpeck: 'rgba(200,220,255,.04)',
     lane: '#55503a',
@@ -32,8 +32,9 @@ export const HARBOR_DOCKS: StageDef = {
     wall: ['#08090b', '#2a3340'],
     compoundFloor: ['#2b2620', '#3a3228'],
     roof: { hue: 210, sat: 12, acSat: 8, base: 17 },
-    cars: ['#3a4a5e', '#6a3a26', '#2e3236', '#56603a'],
-    props: 'crates',
+    cars: ['#d9a521', '#3a4a5e', '#6a3a26', '#2e3236'],
+    props: 'palms',
+    build: 'concrete',
     compound: 'dock',
     goalRgb: '120,190,255',
     rain: true,
@@ -47,9 +48,9 @@ export const HARBOR_DOCKS: StageDef = {
   },
   piece: { noun: 'canister', hud: 'Fuel', look: 'glowing fuel canister', style: 'canister' },
   pieces: [
-    { cell: [2, 1], text: "Harbor master's log: 'Ash Crew took the boat fuel. Three cans, stashed around the yards. Vex keeps the boat itself.'" },
+    { cell: [2, 1], text: "Port master's log: 'Ash Crew took the boat fuel. Three cans, stashed around the yards. Vex keeps the boat itself.'" },
     { cell: [4, 4], text: "Second canister. Painted on it in red: 'Property of Vex. Touch it and burn.'" },
-    { cell: [5, 0], text: 'The last canister. Enough fuel to reach Blackwater Island. Vex is holding the boat on the east pier.' },
+    { cell: [5, 0], text: 'The last canister. Enough fuel to reach the Delta creeks. Vex is holding the boat on the east pier.' },
   ],
   weapons: ['shotgun', 'smg', 'launcher', 'flamer'],
   campBase: 3,
@@ -59,7 +60,7 @@ export const HARBOR_DOCKS: StageDef = {
   spawn: { extras: [{ kind: 'spitter', chance: 0.12, after: 30 }, { kind: 'bloater', chance: 0.08, after: 40 }], horde: 1.2 },
   music: 'run2',
   story: {
-    intro: 'Harbor Docks. The Ash Crew has the boat and its fuel. Three canisters; the first is in the marked zone. Mind the fire-throwers.',
+    intro: 'Calabar Port. The Ash Crew has the boat and its fuel. Three canisters; the first is in the marked zone. Mind the fire-throwers.',
     pieceLabel: (n, total) => `Fuel canister ${n}/${total}`,
     pieceGoal: (n) => `Find fuel canister ${n} in the search zone`,
     allFound: "That's all the fuel. The boat is on the east pier. Vex and his Torches are dug in around it.",
@@ -76,6 +77,6 @@ export const HARBOR_DOCKS: StageDef = {
   win: {
     eye: 'Underway',
     title: 'Cast off',
-    text: "The boat pulls away from the burning docks with the strain sample aboard. Ahead, through the fog, is Blackwater Island: Dr. Okoro's lab and the end of the trail.",
+    text: "The boat pulls away from the burning docks with the strain sample aboard. Ahead, through the creek mist, is Dr. Okoro's lab and the end of the trail.",
   },
 };

@@ -243,6 +243,8 @@ export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: num
     }
   for (const gate of decor.gates) drawGate(g, gate);
 
+  // Any kind of tree (the 3D renderer gives each its own shape; flat art draws them all as canopies)
+  const leafy = theme.props === 'trees' || theme.props === 'palms' || theme.props === 'baobab' || theme.props === 'mangrove';
   // Shadows: a hard contact shadow plus a soft long one
   for (const [ox, a] of [[12, 0.22], [6, 0.38]] as const) {
     g.fillStyle = `rgba(0,0,0,${a})`;
@@ -253,7 +255,7 @@ export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: num
   }
   for (const [x, y] of trees) {
     g.fillStyle = 'rgba(0,0,0,.4)';
-    if (theme.props === 'trees') { g.beginPath(); g.arc(x * T + T / 2 + 6, y * T + T / 2 + 6, 16, 0, 7); g.fill(); }
+    if (leafy) { g.beginPath(); g.arc(x * T + T / 2 + 6, y * T + T / 2 + 6, 16, 0, 7); g.fill(); }
     else if (theme.props === 'barrels') { g.beginPath(); g.arc(x * T + T / 2 + 5, y * T + T / 2 + 5, 12, 0, 7); g.fill(); }
     else g.fillRect(x * T + 6, y * T + 6, T - 4, T - 4);
   }
@@ -291,7 +293,7 @@ export function bake(city: City, r: RNG, theme: Theme, goal: { i: number; j: num
     }
   }
   for (const [x, y] of trees) {
-    if (theme.props === 'trees') drawTree(g, x, y, r);
+    if (leafy) drawTree(g, x, y, r);
     else if (theme.props === 'barrels') drawBarrels(g, x, y, r);
     else drawCrates(g, x, y);
   }

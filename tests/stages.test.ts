@@ -22,7 +22,7 @@ function setup(stage = RADIO_TOWER, seed = 4) {
 
 describe('campaign', () => {
   it('has five stages, linked in order', () => {
-    expect(STAGES.map((s) => s.name)).toEqual(['Dead City', 'Radio Tower', 'Quarantine Ward', 'Harbor Docks', "Okoro's Lab"]);
+    expect(STAGES.map((s) => s.name)).toEqual(['Lagos Mainland', 'Ibadan', 'Kano Countryside', 'Calabar Port', 'Delta Creeks']);
     expect(STAGES.map((s) => s.number)).toEqual([1, 2, 3, 4, 5]);
     expect(nextStage(DEAD_CITY)).toBe(RADIO_TOWER);
     for (let i = 0; i < STAGES.length - 1; i++) expect(nextStage(STAGES[i])).toBe(STAGES[i + 1]);
@@ -52,7 +52,7 @@ describe('Radio Tower setup', () => {
     expect([g.boss.x, g.boss.y]).toEqual([tower.x, tower.y]);
     expect(g.piecePos).toHaveLength(3);
     expect(g.items.filter((i) => i.type === 'piece')).toHaveLength(1);
-    expect(radio[0]).toMatch(/Ironworks District/);
+    expect(radio[0]).toMatch(/Ibadan/);
     expect(objectives[0]).toBe('Find relay fuse 1 in the search zone');
   });
 
